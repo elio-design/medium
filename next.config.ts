@@ -1,0 +1,50 @@
+import type { NextConfig } from "next";
+
+/**
+ * Static security headers for every response (including static assets,
+ * which middleware skips). The Content-Security-Policy is set per-request
+ * in src/middleware.ts because it carries a fresh script nonce.
+ */
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  {
+    key: "Permissions-Policy",
+    value: [
+      "camera=()",
+      "microphone=()",
+      "geolocation=()",
+      "payment=()",
+      "usb=()",
+      "serial=()",
+      "bluetooth=()",
+      "midi=()",
+      "magnetometer=()",
+      "gyroscope=()",
+      "accelerometer=()",
+      "display-capture=()",
+      "interest-cohort=()",
+    ].join(", "),
+  },
+  // HSTS is ignored by browsers over plain HTTP (local dev), and takes
+  // effect once the production domain serves HTTPS. Submit the domain
+  // to the preload list only once HTTPS is permanent on all subdomains.
+  {
+    key: "Strict-Transport-Security",
+    value: "max-age=63072000; includeSubDomains; preload",
+  },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "X-DNS-Prefetch-Control", value: "off" },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  reactStrictMode: true,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
+};
+
+export default nextConfig;

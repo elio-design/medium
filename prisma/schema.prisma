@@ -1,0 +1,571 @@
+// Inkwell production schema (PostgreSQL via Prisma).
+// Auth models (Account/Session/VerificationToken) follow the Auth.js
+// Prisma adapter contract. Payments models exist but stay feature-flagged
+// off for the free launch (see FEATURE_PAYMENTS).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  EDITOR
+  ADMIN
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+  ARCHIVED
+}
+
+enum PublicationRole {
+  OWNER
+  EDITOR
+  WRITER
+}
+
+enum NotificationType {
+  FOLLOW
+  CLAP
+  COMMENT
+  COMMENT_REPLY
+  MENTION
+  POST_PUBLISHED
+  PUBLICATION_POST
+  SYSTEM
+}
+
+enum ReportTargetType {
+  POST
+  COMMENT
+  USER
+  PUBLICATION
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWING
+  RESOLVED
+  DISMISSED
+}
+
+enum SubscriptionStatus {
+  INCOMPLETE
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  EXPIRED
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  username      String?   @unique
+  email         String?   @unique
+  emailVerified DateTime?
+  image         String?
+  role          Role      @default(USER)
+  isSample      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  profile      Profile?
+  settings     UserSettings?
+  accounts     Account[]
+  sessions     Session[]
+  posts        Post[]        @relation("PostAuthor")
+  comments     Comment[]
+  commentClaps CommentClap[]
+  claps        Clap[]
+  bookmarks    Bookmark[]
+  lists        ReadingList[]
+  highlights   Highlight[]
+  history      ReadingHistory[]
+
+  following       UserFollow[] @relation("Follower")
+  followers       UserFollow[] @relation("Following")
+  topicFollows    TopicFollow[]
+  publicationFollows PublicationFollow[]
+
+  ownedPublications Publication[]       @relation("PublicationOwner")
+  publicationMemberships PublicationMember[]
+
+  notificationsReceived Notification[] @relation("NotificationRecipient")
+  notificationsSent     Notification[] @relation("NotificationActor")
+
+  reportsFiled Report[] @relation("Reporter")
+  mutes        Mute[]   @relation("Muter")
+  mutedBy      Mute[]   @relation("Muted")
+  blocks       Block[]  @relation("Blocker")
+  blockedBy    Block[]  @relation("Blocked")
+
+  subscriptions Subscription[]
+  auditLogs     AuditLog[]
+
+  @@index([createdAt])
+}
+
+model Profile {
+  id                String  @id @default(cuid())
+  userId            String  @unique
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bio               String?
+  location          String?
+  website           String?
+  avatarUrl         String?
+  coverUrl          String?
+  newsletterEnabled Boolean @default(false)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model UserSettings {
+  id                  String  @id @default(cuid())
+  userId              String  @unique
+  user                User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  emailNotifications  Boolean @default(true)
+  digestFrequency     String  @default("weekly")
+  theme               String  @default("system")
+  defaultLicense      String  @default("all-rights-reserved")
+  profileDiscoverable Boolean @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+// --- Auth.js adapter models -------------------------------------------------
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+// --- Content ----------------------------------------------------------------
+
+model Post {
+  id              String     @id @default(cuid())
+  slug            String     @unique
+  title           String
+  subtitle        String?
+  excerpt         String?
+  content         Json?
+  contentText     String     @db.Text
+  coverImageUrl   String?
+  status          PostStatus @default(DRAFT)
+  memberOnly      Boolean    @default(false)
+  license         String     @default("all-rights-reserved")
+  canonicalUrl    String?
+  seoTitle        String?
+  seoDescription  String?
+  readingMinutes  Int        @default(1)
+  viewCount       Int        @default(0)
+  isSample        Boolean    @default(false)
+  publishedAt     DateTime?
+  scheduledAt     DateTime?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+  deletedAt       DateTime?
+
+  authorId      String
+  author        User         @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  publicationId String?
+  publication   Publication? @relation(fields: [publicationId], references: [id], onDelete: SetNull)
+
+  tags        PostTag[]
+  topics      PostTopic[]
+  claps       Clap[]
+  bookmarks   Bookmark[]
+  comments    Comment[]
+  highlights  Highlight[]
+  history     ReadingHistory[]
+  listItems   ListItem[]
+  notifications Notification[]
+
+  @@index([status, publishedAt])
+  @@index([authorId, status])
+  @@index([publicationId, status])
+}
+
+model Topic {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+
+  posts   PostTopic[]
+  follows TopicFollow[]
+}
+
+model PostTopic {
+  postId  String
+  topicId String
+  post    Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  topic   Topic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([postId, topicId])
+  @@index([topicId])
+}
+
+model Tag {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  createdAt DateTime @default(now())
+
+  posts PostTag[]
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@index([tagId])
+}
+
+model Publication {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  description String?
+  avatarUrl   String?
+  coverUrl    String?
+  isSample    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  ownerId String
+  owner   User   @relation("PublicationOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+
+  members PublicationMember[]
+  posts   Post[]
+  follows PublicationFollow[]
+
+  @@index([ownerId])
+}
+
+model PublicationMember {
+  id            String          @id @default(cuid())
+  publicationId String
+  userId        String
+  role          PublicationRole @default(WRITER)
+  createdAt     DateTime        @default(now())
+  publication   Publication     @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([publicationId, userId])
+  @@index([userId])
+}
+
+// --- Social graph -----------------------------------------------------------
+
+model UserFollow {
+  followerId  String
+  followingId String
+  createdAt   DateTime @default(now())
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@id([followerId, followingId])
+  @@index([followingId])
+}
+
+model TopicFollow {
+  userId    String
+  topicId   String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic     Topic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([userId, topicId])
+  @@index([topicId])
+}
+
+model PublicationFollow {
+  userId        String
+  publicationId String
+  createdAt     DateTime    @default(now())
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+
+  @@id([userId, publicationId])
+  @@index([publicationId])
+}
+
+// --- Engagement -------------------------------------------------------------
+
+model Clap {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([postId])
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  userId    String
+  postId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, createdAt])
+}
+
+model ReadingList {
+  id          String   @id @default(cuid())
+  ownerId     String
+  name        String
+  description String?
+  isPrivate   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  items       ListItem[]
+
+  @@index([ownerId])
+}
+
+model ListItem {
+  id        String      @id @default(cuid())
+  listId    String
+  postId    String
+  note      String?
+  position  Int         @default(0)
+  createdAt DateTime    @default(now())
+  list      ReadingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  post      Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([listId, postId])
+  @@index([postId])
+}
+
+model Comment {
+  id        String    @id @default(cuid())
+  postId    String
+  authorId  String
+  parentId  String?
+  content   String    @db.Text
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+  post      Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  claps     CommentClap[]
+  notifications Notification[]
+
+  @@index([postId, createdAt])
+  @@index([authorId])
+}
+
+model CommentClap {
+  userId    String
+  commentId String
+  count     Int      @default(1)
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@id([userId, commentId])
+  @@index([commentId])
+}
+
+model Highlight {
+  id          String   @id @default(cuid())
+  userId      String
+  postId      String
+  quote       String   @db.Text
+  startOffset Int?
+  endOffset   Int?
+  note        String?  @db.Text
+  isPrivate   Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post        Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([postId])
+}
+
+model ReadingHistory {
+  id          String    @id @default(cuid())
+  userId      String
+  postId      String
+  progress    Float     @default(0)
+  lastReadAt  DateTime  @default(now())
+  completedAt DateTime?
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  post        Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, postId])
+  @@index([userId, lastReadAt])
+}
+
+model Notification {
+  id          String           @id @default(cuid())
+  recipientId String
+  actorId     String?
+  type        NotificationType
+  postId      String?
+  commentId   String?
+  data        Json?
+  readAt      DateTime?
+  createdAt   DateTime         @default(now())
+  recipient   User             @relation("NotificationRecipient", fields: [recipientId], references: [id], onDelete: Cascade)
+  actor       User?            @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  post        Post?            @relation(fields: [postId], references: [id], onDelete: Cascade)
+  comment     Comment?         @relation(fields: [commentId], references: [id], onDelete: Cascade)
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+// --- Trust & safety ---------------------------------------------------------
+
+model Report {
+  id         String           @id @default(cuid())
+  reporterId String
+  targetType ReportTargetType
+  targetId   String
+  reason     String
+  details    String?          @db.Text
+  status     ReportStatus     @default(OPEN)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+  reporter   User             @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+}
+
+model Mute {
+  muterId   String
+  mutedId   String
+  createdAt DateTime @default(now())
+  muter     User     @relation("Muter", fields: [muterId], references: [id], onDelete: Cascade)
+  muted     User     @relation("Muted", fields: [mutedId], references: [id], onDelete: Cascade)
+
+  @@id([muterId, mutedId])
+}
+
+model Block {
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+  blocker   User     @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked   User     @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  targetType String?
+  targetId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([targetType, targetId])
+}
+
+// --- Newsletters & membership (feature-flagged) -----------------------------
+
+model NewsletterSubscriber {
+  id            String    @id @default(cuid())
+  email         String
+  authorId      String?
+  publicationId String?
+  status        String    @default("pending")
+  token         String?   @unique
+  createdAt     DateTime  @default(now())
+  confirmedAt   DateTime?
+
+  @@unique([email, authorId])
+  @@unique([email, publicationId])
+  @@index([status])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  provider             String
+  providerCustomerId   String?
+  providerSubscriptionId String?          @unique
+  plan                 String             @default("member")
+  status               SubscriptionStatus @default(INCOMPLETE)
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+model PaymentEvent {
+  id         String   @id @default(cuid())
+  provider   String
+  externalId String   @unique
+  type       String
+  payload    Json
+  processedAt DateTime?
+  createdAt  DateTime @default(now())
+
+  @@index([provider, type])
+}

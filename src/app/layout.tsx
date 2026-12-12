@@ -1,0 +1,85 @@
+import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
+import "./globals.css";
+import Header from "@/components/Header";
+import Footer from "@/components/Footer";
+import ScrollReveal from "@/components/ScrollReveal";
+import { getCurrentUser } from "@/lib/auth-guard";
+import { getDb } from "@/lib/db";
+import { getDbSettings } from "@/lib/db-content";
+import {
+  parseThemePreference,
+  THEMES,
+  THEME_COOKIE,
+  type ThemePreference,
+} from "@/lib/theme";
+
+export const metadata: Metadata = {
+  title: { default: "Inkwell", template: "%s · Inkwell" },
+  description:
+    "Inkwell is a place to read, write, and deepen your understanding of the topics that matter to you.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  openGraph: {
+    title: "Inkwell",
+    description: "Stories worth your time, from writers worth following.",
+    type: "website",
+    siteName: "Inkwell",
+  },
+  twitter: {
+    card: "summary",
+    title: "Inkwell",
+    description: "Stories worth your time, from writers worth following.",
+  },
+  robots: { index: true, follow: true },
+};
+
+/** Browser chrome follows the resolved theme (cookie → account → Corporate). */
+export async function generateViewport(): Promise<Viewport> {
+  const theme = await resolveThemePreference();
+  return { themeColor: THEMES[theme].themeColor };
+}
+
+/**
+ * Theme is resolved on the server and rendered as <html data-theme="…">:
+ * the inkwell-theme cookie (set in Settings → Appearance) wins,
+ * then the signed-in user's stored UserSettings.theme, then the
+ * Corporate default. Legacy system/light/dark values map on read
+ * (see src/lib/theme.ts). No inline script, so the nonce CSP is
+ * unchanged and there is no flash of the wrong theme.
+ */
+async function resolveThemePreference(): Promise<ThemePreference> {
+  const cookieValue = (await cookies()).get(THEME_COOKIE)?.value;
+  if (cookieValue) return parseThemePreference(cookieValue);
+  if (getDb()) {
+    const user = await getCurrentUser();
+    if (user) {
+      const settings = await getDbSettings(user.id);
+      if (settings) return parseThemePreference(settings.theme);
+    }
+  }
+  return "corporate";
+}
+
+export default async function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
+  const themePreference = await resolveThemePreference();
+  return (
+    <html
+      lang="en"
+      data-theme={themePreference}
+      data-scroll-behavior="smooth"
+      suppressHydrationWarning
+    >
+      <body>
+        <a href="#main" className="skip-link">
+          Skip to content
+        </a>
+        <Header />
+        <main id="main">{children}</main>
+        <ScrollReveal />
+        <Footer />
+      </body>
+    </html>
+  );
+}

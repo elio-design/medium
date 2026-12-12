@@ -1,0 +1,78 @@
+import Link from "next/link";
+import { getCurrentUser } from "@/lib/auth-guard";
+import { getDb } from "@/lib/db";
+import { getDbHeaderState } from "@/lib/db-content";
+import { initials } from "@/lib/utils";
+
+// Server component: shows the signed-in user's real unread count and
+// profile link when a database is configured; labeled sample preview
+// otherwise, and an honest signed-out state with a DB but no session.
+export default async function Header() {
+  const dbConfigured = getDb() !== null;
+  const user = dbConfigured ? await getCurrentUser() : null;
+  const state = user ? await getDbHeaderState(user.id) : null;
+
+  const unread = state ? state.unread : dbConfigured ? 0 : 2;
+  const displayName = state?.name ?? user?.name ?? null;
+  const profileHref = state?.username ? `/author/${state.username}` : "/settings";
+  const avatarText = displayName ? initials(displayName) : dbConfigured ? "?" : "B";
+
+  return (
+    <header className="site-header">
+      <div className="header-inner">
+        <div className="header-left">
+          <Link href="/" className="wordmark" aria-label="Inkwell home">
+            Inkwell
+          </Link>
+          <form action="/search" className="header-search" role="search">
+            <span aria-hidden="true">⌕</span>
+            <input name="q" type="search" placeholder="Search" aria-label="Search Inkwell" />
+          </form>
+        </div>
+        <nav className="header-nav" aria-label="Primary">
+          {user?.role === "ADMIN" ? (
+            <Link href="/admin/moderation" className="nav-write">
+              Moderation
+            </Link>
+          ) : null}
+          <Link href="/write" className="nav-write">
+            <span aria-hidden="true">✎</span> Write
+          </Link>
+          <Link
+            href="/notifications"
+            aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
+            className="nav-icon"
+          >
+            🔔
+            {unread > 0 ? (
+              <span className="badge" aria-hidden="true">{unread}</span>
+            ) : null}
+          </Link>
+          <details className="account-menu">
+            <summary aria-label="Account menu">
+              <span className="avatar avatar-sm avatar-ink">{avatarText}</span>
+            </summary>
+            <div className="account-dropdown">
+              <p className="account-note">
+                {state
+                  ? (displayName ?? "Signed in")
+                  : dbConfigured
+                    ? "Not signed in"
+                    : "Sample account preview"}
+              </p>
+              {state ? <Link href={profileHref}>Profile</Link> : null}
+              {!dbConfigured ? <Link href="/author/maya-chen">Profile</Link> : null}
+              {user?.role === "ADMIN" ? (
+                <Link href="/admin/moderation">Moderation</Link>
+              ) : null}
+              <Link href="/library">Library</Link>
+              <Link href="/home">Stories</Link>
+              <Link href="/settings">Settings</Link>
+              {!state ? <Link href="/signin">Sign in</Link> : null}
+            </div>
+          </details>
+        </nav>
+      </div>
+    </header>
+  );
+}
