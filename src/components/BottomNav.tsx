@@ -13,7 +13,6 @@ import {
 const ITEMS = [
   { href: "/home", label: "Home", Icon: HomeIcon, match: ["/home", "/"] },
   { href: "/search", label: "Search", Icon: SearchIcon, match: ["/search", "/topic"] },
-  { href: "/write", label: "Write", Icon: WriteIcon, match: ["/write"] },
   { href: "/library", label: "Library", Icon: LibraryIcon, match: ["/library"] },
   { href: "/settings", label: "Profile", Icon: ProfileIcon, match: ["/settings", "/author", "/signin"] },
 ];
@@ -22,6 +21,10 @@ const ITEMS = [
 export default function BottomNav() {
   const pathname = usePathname() ?? "/";
   return (
+    <>
+    <Link href="/write" className="compose-fab" aria-label="Write a story">
+      <WriteIcon size={24} />
+    </Link>
     <nav className="bottom-nav" aria-label="Primary mobile">
       {ITEMS.map(({ href, label, Icon, match }) => {
         const active = match.some(
@@ -36,10 +39,10 @@ export default function BottomNav() {
             aria-label={label}
           >
             <Icon size={24} filled={active} />
-            <span>{label}</span>
           </Link>
         );
       })}
     </nav>
+    </>
   );
 }

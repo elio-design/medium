@@ -22,15 +22,8 @@ export default async function RightRail() {
 
   return (
     <aside className="right-rail" aria-label="Recommendations">
-      <section className="rail-write-card">
-        <h3>Just start writing</h3>
-        <p className="rail-note">
-          Drafts autosave as you type. Publish when it feels true.
-        </p>
-        <Link href="/write" className="btn btn-sm">Write a story</Link>
-      </section>
       <section>
-        <h3>Staff picks{fromDb ? "" : " · sample"}</h3>
+        <h3>Staff picks</h3>
         {staffPicks.length === 0 ? (
           <p className="rail-note">No stories yet.</p>
         ) : (
@@ -71,7 +64,7 @@ export default async function RightRail() {
               <Avatar name={author.name} color={author.color} size="md" />
               <div className="rail-author-text">
                 <Link href={`/author/${author.username}`}>{author.name}</Link>
-                <span>{formatCount(author.followers)} followers{author.isSample ? " · sample" : ""}</span>
+                <span>{formatCount(author.followers)} followers</span>
               </div>
               <FollowButton targetType="user" targetId={author.username} initialFollowing={author.following} />
             </div>
@@ -85,6 +78,12 @@ export default async function RightRail() {
         </p>
         <Link href="/library" className="rail-more">Open your library</Link>
       </section>
+      <nav className="rail-footer" aria-label="Footer">
+        <Link href="/legal/terms">Terms</Link>
+        <Link href="/legal/privacy">Privacy</Link>
+        <Link href="/legal/rules">Rules</Link>
+        <Link href="/legal/copyright">Copyright</Link>
+      </nav>
     </aside>
   );
 }

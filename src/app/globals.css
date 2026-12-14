@@ -1047,3 +1047,183 @@ body { font-size: 16px; line-height: 1.5; }
   .article-body { font-size: 19px; }
   .feed-main { padding: 16px 20px 48px; }
 }
+
+/* ============================================================
+   Option B — layout-clone metrics + vibe fixes
+   (docs/MEDIUM_UX_REFERENCE.md §2–§6). Near-monochrome UI,
+   one action-only accent, strict type separation:
+   sans = UI/feed headlines, serif = display + story body.
+   Stillness over decoration; compositor-only feedback.
+   ============================================================ */
+
+/* Corporate: green accent spent only on actions (Publish/Follow).
+   #146c12 keeps AA on white for 14px button/link text. */
+:root, :root[data-theme="corporate"] {
+  --primary: #146c12; --primary-hover: #0f570e;
+  --primary-bg: #146c12; --primary-bg-hover: #0f570e; --on-primary: #ffffff;
+  --secondary: #6b6b6b; --accent: #146c12;
+  --green: #146c12; --green-dark: #0f570e; --on-green: #ffffff;
+  --focus: #146c12; --selection: #d9ecd2;
+  --gradient-primary: none; --gradient-hero: none;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px;
+  --hover-lift: 0px; --cover-filter: none;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --serif: Charter, Georgia, "Times New Roman", serif;
+  --display: Georgia, Charter, "Times New Roman", serif;
+}
+/* Other themes: accent stays their identity color, but the same
+   discipline — flat buttons, no gradient fills on chrome. */
+.btn { background-image: none; border-radius: var(--radius-pill); height: 40px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; font-size: 14px; }
+.btn-sm { height: 36px; padding: 0 16px; font-size: 14px; }
+:root[data-theme="corporate"] .btn { background: #191919; }
+:root[data-theme="corporate"] .btn:hover { background: #000; }
+:root[data-theme="corporate"] .btn-green { background: var(--primary-bg); color: #fff; }
+:root[data-theme="corporate"] .btn-green:hover { background: var(--primary-bg-hover); }
+:root[data-theme="corporate"] .btn-outline { background: transparent; color: var(--ink); border-color: var(--border-strong); }
+:root[data-theme="corporate"] .btn-outline:hover { border-color: var(--ink); background: transparent; }
+:root[data-theme="corporate"] .btn-secondary { background: var(--surface-chip); color: var(--ink); }
+a { color: inherit; }
+.rail-more, .notif-drawer-foot a { color: var(--primary); }
+.feed-tabs a.active, .tabs a.active { border-bottom-color: var(--ink); }
+.theme-option-selected { border-color: var(--ink); }
+.theme-option-check { color: var(--primary); }
+.unread-dot { background: var(--primary); }
+.member-mark { color: #b97e10; }
+
+/* Wordmark: quiet black serif, tighter (doc §6). */
+.wordmark { font-size: 26px; font-weight: 700; letter-spacing: -1px; color: var(--ink); }
+.header-inner { max-width: 1192px; padding: 0 24px; }
+.header-search { width: 240px; padding: 10px 16px; }
+.header-search input { width: 100%; font-size: 14px; }
+.header-nav { font-size: 14px; }
+.avatar-sm { width: 24px; height: 24px; }
+.account-menu .avatar-sm { width: 32px; height: 32px; font-size: 13px; }
+.account-dropdown { border-radius: 8px; width: 240px; padding: 16px 0; }
+.account-dropdown a { padding: 8px 24px; }
+
+/* Stillness: no reveal/page animation on content (doc §4). */
+.page-transition, .hero-inner, .signin-card, .paywall { animation: none; }
+.reveal { transform: none; transition: none; }
+.story-card:hover .story-cover { transform: none; }
+.chip:hover, .theme-option:hover { transform: none; }
+.nav-icon:hover { transform: none; background: transparent; color: var(--ink); }
+
+/* Cover artwork fills its frame like a photo. */
+.cover-art { display: block; width: 100%; height: 100%; }
+.story-cover { border-radius: 4px; }
+.article-cover { height: auto; aspect-ratio: 16 / 9; border-radius: 4px; }
+.hero-art { border-left: 0; padding-left: 0; }
+.hero-art .cover-art { border-radius: 4px; aspect-ratio: 4 / 3; }
+
+/* Landing (doc §3.1): cream, huge serif, single black pill,
+   trending 3-col with light numerals, sentence-case labels. */
+.hero { border-bottom: 1px solid var(--ink); }
+.hero-inner { max-width: 1192px; grid-template-columns: minmax(0,1fr) 420px; padding: 96px 24px 88px; }
+.hero h1 { font-size: clamp(56px, 8vw, 100px); letter-spacing: -.05em; line-height: 1; font-weight: 400; }
+.hero p { font-size: 22px; line-height: 1.36; color: var(--ink-soft); }
+.hero .btn { height: 48px; padding: 0 32px; font-size: 17px; }
+.landing-section { max-width: 1192px; padding: 48px 24px; }
+.landing-section h2, .landing-heading { text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 600; }
+.trending-rank { font-family: var(--sans); font-weight: 300; font-size: 32px; color: var(--border-strong); }
+.trending-title { font-family: var(--sans); font-size: 16px; }
+.trending-title:hover { color: var(--ink); text-decoration: underline; }
+
+/* Feed (doc §3.2): 1192 chrome, ~728 feed + 352 rail, hairline. */
+.feed-layout { max-width: 1192px; grid-template-columns: minmax(0,1fr) 352px; }
+.feed-main { max-width: none; padding: 24px 64px 72px 24px; }
+.right-rail { padding: 36px 24px 64px 32px; top: 57px; }
+.right-rail h3 { font-size: 16px; font-weight: 600; margin-bottom: 18px; }
+.rail-footer { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; color: var(--muted); }
+.story-card { padding: 24px 0; gap: 32px; align-items: center; }
+.story-byline { font-size: 14px; margin-bottom: 10px; }
+.story-title-link h2 { font-family: var(--sans); font-size: 22px; font-weight: 700; line-height: 1.25; letter-spacing: -.01em; }
+.story-subtitle { font-size: 16px; line-height: 1.45; margin-bottom: 12px; }
+.story-meta { font-size: 13px; gap: 10px; }
+.meta-topic { padding: 4px 12px; font-size: 13px; }
+.meta-icon-link { width: 36px; height: 36px; }
+.sample-tag { border: 0; padding: 0; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--faint); }
+.feed-tabs a { font-size: 15px; }
+.chip { padding: 8px 16px; font-size: 14px; }
+.chip-selected { background: var(--ink); color: var(--on-ink); }
+
+/* Article (doc §3.5): 680 measure, sans title, serif body,
+   no drop cap, hairline action bar. */
+.article { max-width: 728px; padding: 56px 24px 80px; }
+.article h1 { font-family: var(--sans); font-size: clamp(32px, 5vw, 42px); line-height: 1.15; }
+.article-subtitle { font-family: var(--sans); font-size: 22px; color: var(--muted); }
+.article-author-row .who a { font-size: 15px; }
+.article-author-row .who span { font-size: 14px; }
+.article-cover-caption { font-size: 14px; color: var(--muted); margin: 12px 0 40px; text-align: left; }
+.article-body { font-size: 20px; line-height: 1.58; }
+.article-body p { margin-bottom: 30px; }
+.article-body > p:first-of-type::first-letter { font: inherit; float: none; padding: 0; }
+.article-body h2 { font-size: 30px; line-height: 1.25; margin: 44px 0 14px; }
+.article-body blockquote { border-left: 0; padding-left: 0; font-size: 26px; line-height: 1.4; font-style: italic; color: var(--ink-soft); }
+.action-bar { padding: 4px 0; margin-bottom: 40px; }
+.clap-button { user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+@keyframes clap-pop { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.clap-burst { display: inline-flex; animation: clap-pop .28s var(--ease); }
+.paywall { border-radius: 8px; box-shadow: none; }
+.paywall h2 { font-family: var(--display); }
+.author-footer h3 { font-family: var(--sans); font-size: 22px; }
+.responses h2 { font-family: var(--sans); font-size: 20px; }
+.response-form textarea { border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+
+/* Generic surfaces: sans headings, hairline rows, no cards. */
+.page h1 { font-family: var(--sans); font-size: 40px; }
+.page { max-width: 800px; }
+.empty-state h1, .empty-state h2, .error-state h1 { font-family: var(--sans); font-weight: 600; font-size: 28px; }
+.signin-card { border-radius: 8px; box-shadow: var(--shadow-pop); }
+.signin-card h1 { font-family: var(--display); font-weight: 400; }
+.list-row h3 { font-family: var(--sans); font-size: 17px; }
+.profile-header h1 { font-size: 40px; }
+.editor { max-width: 728px; }
+.editor-title { font-family: var(--sans); font-size: 42px; line-height: 1.15; }
+.editor-subtitle { font-family: var(--sans); font-size: 22px; }
+.editor-body { font-size: 20px; line-height: 1.58; }
+.publish-panel { border-radius: 8px; }
+.settings-form h2, .settings-appearance h2 { font-size: 20px; }
+.theme-option { border-radius: 8px; box-shadow: none; }
+.report-card { border-radius: 8px; box-shadow: none; }
+.report-card:hover { box-shadow: none; }
+th { text-transform: none; letter-spacing: 0; }
+.status-pill { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.skeleton-bar { border-radius: 4px; }
+
+/* Tablet (doc §3.3): rail gone, centered column, 128px thumbs. */
+@media (max-width: 1080px) {
+  .feed-layout { grid-template-columns: minmax(0,1fr); }
+  .feed-main { max-width: 800px; margin: 0 auto; width: 100%; padding: 20px 24px 64px; }
+  .hero-inner { grid-template-columns: minmax(0,1fr) 300px; }
+}
+/* Mobile (doc §3.4): 4 icon-only tabs + green compose FAB. */
+.compose-fab { display: none; }
+@media (max-width: 768px) {
+  .bottom-nav { grid-template-columns: repeat(4, 1fr); }
+  .bottom-nav-item { min-height: 52px; padding: 12px 0; }
+  .compose-fab {
+    display: inline-flex; align-items: center; justify-content: center;
+    position: fixed; right: 20px; z-index: 61;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--primary-bg); color: var(--on-primary);
+    box-shadow: 0 6px 20px rgba(0,0,0,.25);
+  }
+  .compose-fab:hover { text-decoration: none; }
+  .article h1 { font-size: 32px; }
+  .article-body { font-size: 19px; }
+  .hero-inner { grid-template-columns: 1fr; padding: 64px 24px 56px; }
+  .hero-art { display: none; }
+  .header-search { display: none; }
+}
+@media (max-width: 640px) {
+  .story-cover { width: 96px; height: 72px; }
+  .story-title-link h2 { font-size: 19px; }
+  .story-card { gap: 20px; }
+  .feed-main { padding: 16px 20px 48px; }
+  .landing-section { padding: 40px 20px; }
+  .article { padding: 36px 20px 64px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .clap-burst { animation: none; }
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { authorByUsername, type SamplePost } from "@/lib/sample-data";
 import { formatCount, formatDate, initials, slugify } from "@/lib/utils";
 import { BookmarkIcon, ClapIcon, CommentIcon, MoreIcon, StarIcon } from "./Icons";
+import CoverArt from "./CoverArt";
 
 export function Avatar({
   name,
@@ -38,7 +39,7 @@ export default function StoryCard({ post }: { post: SamplePost }) {
               <Link href={`/publication/${post.publicationSlug ?? "the-workshop"}`}>{post.publication}</Link>
             </>
           ) : null}
-          {post.isSample !== false ? <span className="sample-tag">sample</span> : null}
+          {post.isSample !== false ? <span className="sample-tag">· sample</span> : null}
         </p>
         <Link href={`/article/${post.slug}`} className="story-title-link">
           <h2>{post.title}</h2>
@@ -74,8 +75,8 @@ export default function StoryCard({ post }: { post: SamplePost }) {
           </Link>
         </div>
       </div>
-      <Link href={`/article/${post.slug}`} className="story-cover" style={{ background: post.cover }} aria-hidden="true" tabIndex={-1}>
-        <span className="cover-glyph">{post.title.charAt(0)}</span>
+      <Link href={`/article/${post.slug}`} className="story-cover" aria-hidden="true" tabIndex={-1}>
+        <CoverArt seed={post.slug} title={post.title} />
       </Link>
     </article>
   );

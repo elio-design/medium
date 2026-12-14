@@ -6,6 +6,7 @@ import FollowButton from "@/components/FollowButton";
 import Responses from "@/components/Responses";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { StarIcon } from "@/components/Icons";
+import CoverArt from "@/components/CoverArt";
 import { authorByUsername, postBySlug, samplePosts } from "@/lib/sample-data";
 import { getDbAuthor, getDbPostBySlug } from "@/lib/db-content";
 import { getCurrentUser } from "@/lib/auth-guard";
@@ -91,9 +92,9 @@ export default async function ArticlePage({
 
       <ArticleActions postId={post.slug} initialClaps={post.claps} commentCount={post.comments} />
 
-      <div className="article-cover" style={{ background: post.cover }} aria-hidden="true"><span className="cover-glyph cover-glyph-lg">{post.title.charAt(0)}</span></div>
+      <div className="article-cover"><CoverArt seed={post.slug} title={post.title} large /></div>
       {post.isSample !== false ? (
-        <p className="article-cover-caption">Sample cover artwork</p>
+        <p className="article-cover-caption">Sample artwork</p>
       ) : null}
 
       <div className="article-body">
