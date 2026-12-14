@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { signIn } from "@/lib/auth";
 import { isEmailAuthConfigured, isGoogleAuthConfigured } from "@/lib/env";
 import { safeCallbackPath } from "@/lib/security";
+import GuestButton from "@/components/GuestButton";
 
 export const metadata: Metadata = { title: "Sign in" };
 
@@ -51,6 +52,12 @@ export default async function SignInPage({
           <button type="submit" className="btn btn-green">Email me a sign-in link</button>
         </form>
       ) : null}
+
+      <GuestButton redirectTo={redirectTo} className="btn btn-green" />
+      <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
+        No account needed — guest mode opens the whole platform: reading,
+        writing, library, notifications, and settings.
+      </p>
 
       <p className="muted" style={{ fontSize: 13, lineHeight: 1.6 }}>
         By signing in you agree to Inkwell’s Terms and Privacy Policy

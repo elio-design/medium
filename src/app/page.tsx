@@ -1,4 +1,5 @@
 import Link from "next/link";
+import GuestButton from "@/components/GuestButton";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { TrendingIcon } from "@/components/Icons";
 import CoverArt from "@/components/CoverArt";
@@ -32,6 +33,7 @@ export default async function LandingPage() {
             </p>
             <div className="hero-actions">
               <Link href="/home" className="btn hero-cta">Start reading</Link>
+              <GuestButton className="btn btn-outline hero-cta" />
             </div>
             {hasSample ? (
               <p className="hero-note">Sample stories are fictional and labeled while Inkwell is in development.</p>

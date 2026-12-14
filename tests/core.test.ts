@@ -443,3 +443,30 @@ test("safeDbRead falls back to null on a database error", async () => {
     null,
   );
 });
+
+import {
+  guestSessionExpiry,
+  isGuestEmail,
+  newGuestIdentity,
+  newSessionToken,
+  sessionCookieName,
+} from "../src/lib/guest";
+
+test("guest identity uses reserved domain and unique usernames", () => {
+  const a = newGuestIdentity();
+  const b = newGuestIdentity();
+  assert.ok(isGuestEmail(a.email));
+  assert.notEqual(a.username, b.username);
+  assert.equal(isGuestEmail("maya@example.com"), false);
+  assert.equal(isGuestEmail(null), false);
+  assert.equal(isGuestEmail("guest-x@guest.inkwell.invalid.evil.com"), false);
+});
+
+test("guest session token and cookie naming match Auth.js", () => {
+  assert.equal(newSessionToken().length, 64);
+  assert.notEqual(newSessionToken(), newSessionToken());
+  assert.equal(sessionCookieName(false), "authjs.session-token");
+  assert.equal(sessionCookieName(true), "__Secure-authjs.session-token");
+  const expiry = guestSessionExpiry(new Date("2026-12-14T00:00:00Z"));
+  assert.equal(expiry.toISOString(), "2027-01-13T00:00:00.000Z");
+});

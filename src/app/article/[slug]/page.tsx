@@ -58,7 +58,11 @@ export default async function ArticlePage({
     ? await getDbAuthor(author.username, user?.id)
     : null;
 
-  const visibleBody = post.memberOnly ? post.body.slice(0, 2) : post.body;
+  // Guest mode and signed-in readers get the full story, member-only
+  // included; anonymous visitors see the preview + paywall prompt.
+  const canReadFull = Boolean(user) || !fromDb;
+  const visibleBody =
+    post.memberOnly && !canReadFull ? post.body.slice(0, 2) : post.body;
   const moreFromAuthor =
     fromDb?.moreFromAuthor ??
     samplePosts.filter(
@@ -103,7 +107,7 @@ export default async function ArticlePage({
         ))}
       </div>
 
-      {post.memberOnly ? (
+      {post.memberOnly && !canReadFull ? (
         <div className="paywall">
           <h2>Read the rest of this story</h2>
           <p>
@@ -111,7 +115,7 @@ export default async function ArticlePage({
             Memberships are feature-flagged off for the free launch — no
             payment is taken.
           </p>
-          <Link href="/signin" className="btn btn-green">Sign in to continue</Link>
+          <Link href="/signin" className="btn btn-green">Continue as guest or sign in</Link>
         </div>
       ) : null}
 

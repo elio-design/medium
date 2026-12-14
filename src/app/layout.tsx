@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import "./globals.css";
 import Header from "@/components/Header";
+import GuestBanner from "@/components/GuestBanner";
 import Footer from "@/components/Footer";
 import ScrollReveal from "@/components/ScrollReveal";
 import BottomNav from "@/components/BottomNav";
@@ -78,6 +79,7 @@ export default async function RootLayout({
           Skip to content
         </a>
         <Header />
+        <GuestBanner />
         <main id="main">{children}</main>
         <ScrollReveal />
         <Footer />

@@ -4,6 +4,8 @@ import { getDb } from "@/lib/db";
 import { getDbHeaderState } from "@/lib/db-content";
 import { initials } from "@/lib/utils";
 import NotificationBell from "./NotificationBell";
+import GuestButton, { ExitGuestButton } from "./GuestButton";
+import { isGuestEmail } from "@/lib/guest";
 import { SearchIcon, WriteIcon } from "./Icons";
 
 // Server component: shows the signed-in user's real unread count and
@@ -17,7 +19,8 @@ export default async function Header() {
   const unread = state ? state.unread : dbConfigured ? 0 : 2;
   const displayName = state?.name ?? user?.name ?? null;
   const profileHref = state?.username ? `/author/${state.username}` : "/settings";
-  const avatarText = displayName ? initials(displayName) : dbConfigured ? "?" : "B";
+  const isGuest = isGuestEmail(user?.email);
+  const avatarText = isGuest ? "G" : displayName ? initials(displayName) : dbConfigured ? "?" : "B";
 
   return (
     <header className="site-header">
@@ -53,8 +56,10 @@ export default async function Header() {
             </summary>
             <div className="account-dropdown">
               <p className="account-note">
-                {state
-                  ? (displayName ?? "Signed in")
+                {isGuest
+                  ? "Guest"
+                  : state
+                    ? (displayName ?? "Signed in")
                   : dbConfigured
                     ? "Not signed in"
                     : "Sample account preview"}
@@ -67,7 +72,13 @@ export default async function Header() {
               <Link href="/library">Library</Link>
               <Link href="/home">Stories</Link>
               <Link href="/settings">Settings</Link>
-              {!state ? <Link href="/signin">Sign in</Link> : null}
+              {isGuest ? <ExitGuestButton className="account-menu-btn" /> : null}
+              {isGuest || !state ? <Link href="/signin">Sign in</Link> : null}
+              {!state && dbConfigured ? (
+                <span className="account-menu-guest">
+                  <GuestButton className="account-menu-btn" />
+                </span>
+              ) : null}
             </div>
           </details>
         </nav>
