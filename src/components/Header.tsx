@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
 import { getDbHeaderState } from "@/lib/db-content";
 import { initials } from "@/lib/utils";
+import NotificationBell from "./NotificationBell";
 
 // Server component: shows the signed-in user's real unread count and
 // profile link when a database is configured; labeled sample preview
@@ -38,16 +39,7 @@ export default async function Header() {
           <Link href="/write" className="nav-write">
             <span aria-hidden="true">✎</span> Write
           </Link>
-          <Link
-            href="/notifications"
-            aria-label={unread > 0 ? `Notifications, ${unread} unread` : "Notifications"}
-            className="nav-icon"
-          >
-            🔔
-            {unread > 0 ? (
-              <span className="badge" aria-hidden="true">{unread}</span>
-            ) : null}
-          </Link>
+          <NotificationBell unread={unread} />
           <details className="account-menu">
             <summary aria-label="Account menu">
               <span className="avatar avatar-sm avatar-ink">{avatarText}</span>

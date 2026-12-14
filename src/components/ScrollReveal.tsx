@@ -5,9 +5,15 @@ import { useEffect } from "react";
 /**
  * Scroll-reveal for cards/sections: elements slide up a few pixels as
  * they enter the viewport. Transform-only and never opacity-hidden, so
- * content is fully visible if JS or IntersectionObserver is unavailable,
- * and nothing is trapped invisible. Reduced-motion users get no
- * transform at all (CSS also neutralizes it as a backstop).
+ * content is fully visible if JS or IntersectionObserver is unavailable.
+ *
+ * Smoothness rules:
+ * - Elements already in (or above) the viewport are marked revealed
+ *   instantly with no transition, so first paint never shifts.
+ * - Only below-the-fold elements animate, once, then unobserve.
+ * - Mutation batches are coalesced into one animation frame and
+ *   drawer/overlay subtrees are ignored, so DOM churn elsewhere
+ *   (menus, drawer, toasts) never triggers selector scans mid-scroll.
  */
 const REVEAL_SELECTOR =
   ".story-card, .report-card, .landing-section, .list-row, " +
@@ -29,36 +35,48 @@ export default function ScrollReveal() {
           }
         }
       },
-      { threshold: 0.08, rootMargin: "0px 0px -4% 0px" },
+      { threshold: 0.05, rootMargin: "0px 0px -2% 0px" },
     );
 
     function watch(root: ParentNode) {
-      root
-        .querySelectorAll<HTMLElement>(REVEAL_SELECTOR)
-        .forEach((el) => {
-          if (!el.classList.contains("reveal")) {
-            el.classList.add("reveal");
-            observer.observe(el);
-          }
-        });
+      const viewportBottom = window.innerHeight;
+      root.querySelectorAll<HTMLElement>(REVEAL_SELECTOR).forEach((el) => {
+        if (el.classList.contains("reveal")) return;
+        el.classList.add("reveal");
+        if (el.getBoundingClientRect().top < viewportBottom) {
+          // Already visible: no animation, no layout shift on load.
+          el.classList.add("reveal-instant", "is-revealed");
+        } else {
+          observer.observe(el);
+        }
+      });
     }
 
     watch(document);
 
-    // Route changes and async lists add new cards; watch for them.
+    let frame = 0;
+    const pendingRoots = new Set<ParentNode>();
     const mutations = new MutationObserver((records) => {
       for (const record of records) {
         record.addedNodes.forEach((node) => {
-          if (node instanceof HTMLElement) {
-            if (node.matches(REVEAL_SELECTOR)) watch(node.parentNode ?? document);
-            else watch(node);
-          }
+          if (!(node instanceof HTMLElement)) return;
+          if (node.closest(".notif-overlay, .account-dropdown")) return;
+          pendingRoots.add(
+            node.matches(REVEAL_SELECTOR) ? (node.parentNode ?? document) : node,
+          );
         });
       }
+      if (pendingRoots.size === 0 || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        pendingRoots.forEach((root) => watch(root));
+        pendingRoots.clear();
+      });
     });
     mutations.observe(document.body, { childList: true, subtree: true });
 
     return () => {
+      if (frame) cancelAnimationFrame(frame);
       observer.disconnect();
       mutations.disconnect();
     };
