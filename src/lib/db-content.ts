@@ -14,6 +14,30 @@ import { parseThemePreference } from "./theme";
  * and only ever return that user's rows.
  */
 
+/**
+ * A configured-but-unreachable database (first deploy before migrations run,
+ * a paused free-tier Postgres, a typo'd DATABASE_URL) must not 500 every
+ * reader page. Read helpers below return null on a database error — the same
+ * signal as "no database configured" — so pages fall back to the labeled
+ * sample content, while /api/health still reports degraded and the error is
+ * logged server-side. Writes never go through here and still fail loud.
+ * getDbSettings is deliberately not wrapped: an API route uses it and must
+ * not mask a database error as "account not found".
+ */
+export async function safeDbRead<T>(
+  read: () => Promise<T | null>,
+): Promise<T | null> {
+  try {
+    return await read();
+  } catch (error) {
+    console.error(
+      "[inkwell] database read failed; falling back to sample content:",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+}
+
 const PALETTE = ["#1a8917", "#b3541e", "#6b4fa1", "#1e5a8a", "#8a1e4f", "#4f6b1e"];
 const COVERS = [
   "linear-gradient(135deg,#f2e8cf,#e3c878)",
@@ -158,7 +182,7 @@ function publishedWhere() {
 }
 
 /** Published posts from the DB, or null when no database is configured. */
-export async function getDbPosts(options?: {
+async function getDbPostsImpl(options?: {
   topic?: string;
   topicSlug?: string;
   authorUsername?: string;
@@ -221,7 +245,7 @@ export async function getDbPosts(options?: {
   return posts.map(mapPost);
 }
 
-export async function getDbPostBySlug(
+async function getDbPostBySlugImpl(
   slug: string,
 ): Promise<{ post: SamplePost; moreFromAuthor: SamplePost[] } | null> {
   const db = getDb();
@@ -232,7 +256,7 @@ export async function getDbPostBySlug(
   });
   if (!row) return null;
   const post = mapPost(row);
-  const more = await getDbPosts({ authorUsername: post.authorUsername });
+  const more = await getDbPostsImpl({ authorUsername: post.authorUsername });
   return {
     post,
     moreFromAuthor: (more ?? []).filter((p) => p.slug !== slug),
@@ -248,7 +272,7 @@ export type DbListSummary = {
   posts: SamplePost[];
 };
 
-export async function getDbAuthor(
+async function getDbAuthorImpl(
   username: string,
   viewerId?: string,
 ): Promise<{
@@ -267,7 +291,7 @@ export async function getDbAuthor(
   if (!user) return null;
   const isSelf = viewerId === user.id;
   const [posts, following, lists] = await Promise.all([
-    getDbPosts({ authorUsername: username }),
+    getDbPostsImpl({ authorUsername: username }),
     viewerId && !isSelf
       ? db.userFollow
           .findUnique({
@@ -319,7 +343,7 @@ export type DbTopicSummary = {
   following: boolean;
 };
 
-export async function getDbTopics(limit = 20): Promise<DbTopicSummary[] | null> {
+async function getDbTopicsImpl(limit = 20): Promise<DbTopicSummary[] | null> {
   const db = getDb();
   if (!db) return null;
   const topics = await db.topic.findMany({
@@ -337,7 +361,7 @@ export async function getDbTopics(limit = 20): Promise<DbTopicSummary[] | null> 
   }));
 }
 
-export async function getDbTopic(
+async function getDbTopicImpl(
   slug: string,
   viewerId?: string,
 ): Promise<{
@@ -354,7 +378,7 @@ export async function getDbTopic(
   });
   if (!topic) return null;
   const [posts, following, related, authorRows] = await Promise.all([
-    getDbPosts({ topicSlug: slug, viewerId }),
+    getDbPostsImpl({ topicSlug: slug, viewerId }),
     viewerId
       ? db.topicFollow
           .findUnique({
@@ -431,7 +455,7 @@ export type DbPublicationSummary = {
   following: boolean;
 };
 
-export async function getDbPublication(
+async function getDbPublicationImpl(
   slug: string,
   viewerId?: string,
 ): Promise<{
@@ -454,7 +478,7 @@ export async function getDbPublication(
   });
   if (!publication) return null;
   const [posts, following] = await Promise.all([
-    getDbPosts({ publicationSlug: slug, viewerId }),
+    getDbPostsImpl({ publicationSlug: slug, viewerId }),
     viewerId
       ? db.publicationFollow
           .findUnique({
@@ -507,7 +531,7 @@ export type DbSearchResults = {
   topics: DbTopicSummary[];
 };
 
-export async function searchDb(
+async function searchDbImpl(
   q: string,
   viewerId?: string,
 ): Promise<DbSearchResults | null> {
@@ -643,7 +667,7 @@ export type DbLibrary = {
   }[];
 };
 
-export async function getDbLibrary(userId: string): Promise<DbLibrary | null> {
+async function getDbLibraryImpl(userId: string): Promise<DbLibrary | null> {
   const db = getDb();
   if (!db) return null;
   const visiblePost = { status: "PUBLISHED" as const, deletedAt: null };
@@ -738,7 +762,7 @@ function notificationText(type: string, actor: string, postTitle?: string | null
   }
 }
 
-export async function getDbNotifications(
+async function getDbNotificationsImpl(
   userId: string,
   unreadOnly: boolean,
 ): Promise<{ items: DbNotificationItem[]; unreadCount: number } | null> {
@@ -776,7 +800,7 @@ export async function getDbNotifications(
   };
 }
 
-export async function getDbUnreadCount(userId: string): Promise<number | null> {
+async function getDbUnreadCountImpl(userId: string): Promise<number | null> {
   const db = getDb();
   if (!db) return null;
   return db.notification.count({ where: { recipientId: userId, readAt: null } });
@@ -825,7 +849,7 @@ export async function getDbSettings(userId: string): Promise<DbSettings | null> 
 
 // --- Right rail / header ------------------------------------------------------
 
-export async function getDbRightRail(viewerId?: string): Promise<{
+async function getDbRightRailImpl(viewerId?: string): Promise<{
   staffPicks: SamplePost[];
   topics: DbTopicSummary[];
   authors: (SampleAuthor & { following: boolean })[];
@@ -833,8 +857,8 @@ export async function getDbRightRail(viewerId?: string): Promise<{
   const db = getDb();
   if (!db) return null;
   const [posts, topics] = await Promise.all([
-    getDbPosts({ viewerId, limit: 20 }),
-    getDbTopics(7),
+    getDbPostsImpl({ viewerId, limit: 20 }),
+    getDbTopicsImpl(7),
   ]);
   const staffPicks = [...(posts ?? [])].sort((a, b) => b.claps - a.claps).slice(0, 3);
   const excluded = await excludedAuthorIds(db, viewerId);
@@ -869,7 +893,7 @@ export async function getDbRightRail(viewerId?: string): Promise<{
   };
 }
 
-export async function getDbHeaderState(
+async function getDbHeaderStateImpl(
   userId: string,
 ): Promise<{ username: string | null; name: string | null; unread: number } | null> {
   const db = getDb();
@@ -884,3 +908,28 @@ export async function getDbHeaderState(
   if (!user) return null;
   return { username: user.username, name: user.name, unread };
 }
+
+export const getDbPosts = (...args: Parameters<typeof getDbPostsImpl>): ReturnType<typeof getDbPostsImpl> =>
+  safeDbRead(() => getDbPostsImpl(...args));
+export const getDbPostBySlug = (...args: Parameters<typeof getDbPostBySlugImpl>): ReturnType<typeof getDbPostBySlugImpl> =>
+  safeDbRead(() => getDbPostBySlugImpl(...args));
+export const getDbAuthor = (...args: Parameters<typeof getDbAuthorImpl>): ReturnType<typeof getDbAuthorImpl> =>
+  safeDbRead(() => getDbAuthorImpl(...args));
+export const getDbTopics = (...args: Parameters<typeof getDbTopicsImpl>): ReturnType<typeof getDbTopicsImpl> =>
+  safeDbRead(() => getDbTopicsImpl(...args));
+export const getDbTopic = (...args: Parameters<typeof getDbTopicImpl>): ReturnType<typeof getDbTopicImpl> =>
+  safeDbRead(() => getDbTopicImpl(...args));
+export const getDbPublication = (...args: Parameters<typeof getDbPublicationImpl>): ReturnType<typeof getDbPublicationImpl> =>
+  safeDbRead(() => getDbPublicationImpl(...args));
+export const searchDb = (...args: Parameters<typeof searchDbImpl>): ReturnType<typeof searchDbImpl> =>
+  safeDbRead(() => searchDbImpl(...args));
+export const getDbLibrary = (...args: Parameters<typeof getDbLibraryImpl>): ReturnType<typeof getDbLibraryImpl> =>
+  safeDbRead(() => getDbLibraryImpl(...args));
+export const getDbNotifications = (...args: Parameters<typeof getDbNotificationsImpl>): ReturnType<typeof getDbNotificationsImpl> =>
+  safeDbRead(() => getDbNotificationsImpl(...args));
+export const getDbUnreadCount = (...args: Parameters<typeof getDbUnreadCountImpl>): ReturnType<typeof getDbUnreadCountImpl> =>
+  safeDbRead(() => getDbUnreadCountImpl(...args));
+export const getDbRightRail = (...args: Parameters<typeof getDbRightRailImpl>): ReturnType<typeof getDbRightRailImpl> =>
+  safeDbRead(() => getDbRightRailImpl(...args));
+export const getDbHeaderState = (...args: Parameters<typeof getDbHeaderStateImpl>): ReturnType<typeof getDbHeaderStateImpl> =>
+  safeDbRead(() => getDbHeaderStateImpl(...args));

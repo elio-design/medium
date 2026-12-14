@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { appUrl } from "@/lib/app-url";
 import { getDb } from "@/lib/db";
 import { sampleAuthors, samplePosts, sampleTopics } from "@/lib/sample-data";
 import { slugify } from "@/lib/utils";
@@ -6,7 +7,7 @@ import { slugify } from "@/lib/utils";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  const base = appUrl;
   const root: MetadataRoute.Sitemap = [
     { url: base, changeFrequency: "daily", priority: 1 },
     { url: `${base}/home`, changeFrequency: "hourly", priority: 0.9 },

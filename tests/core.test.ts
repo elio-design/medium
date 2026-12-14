@@ -11,7 +11,8 @@ import {
   updatePostSchema,
   updateSettingsSchema,
 } from "../src/lib/validation";
-import { mapAuthor, mapPost } from "../src/lib/db-content";
+import { mapAuthor, mapPost, safeDbRead } from "../src/lib/db-content";
+import { resolveAppUrl } from "../src/lib/app-url";
 
 test("slugify normalizes titles", () => {
   assert.equal(slugify("Hello, World!  Again"), "hello-world-again");
@@ -400,4 +401,45 @@ test("member-only excerpts never leak past the preview", () => {
   assert.equal(previewText(body), "One.\n\nTwo.");
   assert.ok(!excerptForPost(body, true).includes("SECRET"));
   assert.ok(excerptForPost(body, false).includes("SECRET"));
+});
+
+test("resolveAppUrl prefers explicit URL, then Vercel, then localhost", () => {
+  assert.equal(resolveAppUrl({}), "http://localhost:3000");
+  assert.equal(
+    resolveAppUrl({ VERCEL_PROJECT_PRODUCTION_URL: "inkwell.vercel.app" }),
+    "https://inkwell.vercel.app",
+  );
+  assert.equal(
+    resolveAppUrl({
+      VERCEL_URL: "inkwell-abc123.vercel.app",
+      VERCEL_PROJECT_PRODUCTION_URL: "inkwell.vercel.app",
+    }),
+    "https://inkwell.vercel.app",
+  );
+  assert.equal(
+    resolveAppUrl({
+      NEXT_PUBLIC_APP_URL: "https://inkwell.example.com/",
+      VERCEL_PROJECT_PRODUCTION_URL: "inkwell.vercel.app",
+    }),
+    "https://inkwell.example.com",
+  );
+  // Empty/malformed values (e.g. a blank Vercel env entry) never crash.
+  assert.equal(
+    resolveAppUrl({ NEXT_PUBLIC_APP_URL: "", VERCEL_URL: "inkwell.vercel.app" }),
+    "https://inkwell.vercel.app",
+  );
+  assert.equal(resolveAppUrl({ NEXT_PUBLIC_APP_URL: "not a url" }), "http://localhost:3000");
+});
+
+test("safeDbRead falls back to null on a database error", async () => {
+  assert.equal(await safeDbRead(async () => 42), 42);
+  assert.equal(await safeDbRead(async () => null), null);
+  // Configured-but-unreachable DB (e.g. first deploy before migrations)
+  // reads as "no database" so pages show labeled sample content, not a 500.
+  assert.equal(
+    await safeDbRead(async () => {
+      throw new Error("Can't reach database server");
+    }),
+    null,
+  );
 });

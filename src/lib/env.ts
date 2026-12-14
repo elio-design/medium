@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { resolveAppUrl } from "./app-url";
 
 /**
  * Environment is validated leniently so `next build` and the demo UI work
@@ -12,7 +13,7 @@ const envSchema = z.object({
   AUTH_GOOGLE_SECRET: z.string().min(1).optional(),
   AUTH_RESEND_KEY: z.string().min(1).optional(),
   EMAIL_FROM: z.string().min(1).optional(),
-  NEXT_PUBLIC_APP_URL: z.string().url().default("http://localhost:3000"),
+  NEXT_PUBLIC_APP_URL: z.string().url().default(resolveAppUrl()),
   // Optional shared rate-limit store (Upstash Redis REST). When unset,
   // limits are per-instance in-memory.
   UPSTASH_REDIS_REST_URL: z.string().url().optional(),

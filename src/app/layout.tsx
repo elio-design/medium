@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ScrollReveal from "@/components/ScrollReveal";
+import { appUrl } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
 import { getDbSettings } from "@/lib/db-content";
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
   title: { default: "Inkwell", template: "%s · Inkwell" },
   description:
     "Inkwell is a place to read, write, and deepen your understanding of the topics that matter to you.",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000"),
+  metadataBase: new URL(appUrl),
   openGraph: {
     title: "Inkwell",
     description: "Stories worth your time, from writers worth following.",
