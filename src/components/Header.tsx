@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getDbHeaderState } from "@/lib/db-content";
 import { initials } from "@/lib/utils";
 import NotificationBell from "./NotificationBell";
+import { SearchIcon, WriteIcon } from "./Icons";
 
 // Server component: shows the signed-in user's real unread count and
 // profile link when a database is configured; labeled sample preview
@@ -26,7 +27,7 @@ export default async function Header() {
             Inkwell
           </Link>
           <form action="/search" className="header-search" role="search">
-            <span aria-hidden="true">⌕</span>
+            <SearchIcon size={19} />
             <input name="q" type="search" placeholder="Search" aria-label="Search Inkwell" />
           </form>
         </div>
@@ -37,9 +38,15 @@ export default async function Header() {
             </Link>
           ) : null}
           <Link href="/write" className="nav-write">
-            <span aria-hidden="true">✎</span> Write
+            <WriteIcon size={19} /> Write
           </Link>
           <NotificationBell unread={unread} />
+          {dbConfigured && !state ? (
+            <>
+              <Link href="/signin" className="nav-write">Sign in</Link>
+              <Link href="/signin" className="btn btn-sm header-cta">Get started</Link>
+            </>
+          ) : null}
           <details className="account-menu">
             <summary aria-label="Account menu">
               <span className="avatar avatar-sm avatar-ink">{avatarText}</span>

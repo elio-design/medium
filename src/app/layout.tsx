@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import ScrollReveal from "@/components/ScrollReveal";
+import BottomNav from "@/components/BottomNav";
 import { appUrl } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
@@ -80,6 +81,7 @@ export default async function RootLayout({
         <main id="main">{children}</main>
         <ScrollReveal />
         <Footer />
+        <BottomNav />
       </body>
     </html>
   );

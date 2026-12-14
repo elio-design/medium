@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { formatCount } from "@/lib/utils";
+import { BookmarkIcon, ClapIcon, CommentIcon, MoreIcon, ShareIcon } from "./Icons";
 
 async function postJson(url: string, body: unknown) {
   const res = await fetch(url, {
@@ -67,15 +68,15 @@ export default function ArticleActions({
   return (
     <div className="action-bar">
       <button type="button" onClick={clap} aria-label="Clap for this story">
-        👏 {formatCount(claps)}
+        <ClapIcon size={21} filled={myClaps > 0} /> {formatCount(claps)}
       </button>
-      <a href="#responses" aria-label="Jump to responses">💬 {commentCount}</a>
+      <a href="#responses" aria-label="Jump to responses"className="action-link"><CommentIcon size={20} /> {commentCount}</a>
       <span className="action-spacer" />
       <button type="button" onClick={bookmark} aria-pressed={bookmarked} aria-label="Bookmark">
-        {bookmarked ? "🔖 Saved" : "🔖"}
+        <BookmarkIcon size={20} filled={bookmarked} />{bookmarked ? " Saved" : ""}
       </button>
-      <button type="button" onClick={share} aria-label="Share">↗ Share</button>
-      <button type="button" onClick={report} aria-label="Report">•••</button>
+      <button type="button" onClick={share} aria-label="Share"><ShareIcon size={19} /> Share</button>
+      <button type="button" onClick={report} aria-label="Report"><MoreIcon size={20} /></button>
       {note ? <span className="inline-note" role="status">{note}</span> : null}
     </div>
   );

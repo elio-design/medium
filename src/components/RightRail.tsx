@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDbRightRail } from "@/lib/db-content";
-import { sampleAuthors, samplePosts, sampleTopics } from "@/lib/sample-data";
+import { authorByUsername, sampleAuthors, samplePosts, sampleTopics } from "@/lib/sample-data";
 import { formatCount, slugify } from "@/lib/utils";
 import { Avatar } from "./StoryCard";
 import FollowButton from "./FollowButton";
@@ -18,20 +18,38 @@ export default async function RightRail() {
     : sampleTopics.slice(0, 7).map((name) => ({ name, slug: slugify(name) }));
   const authors = fromDb
     ? fromDb.authors
-    : sampleAuthors.slice(0, 3).map((a) => ({ ...a, following: false }));
+    : sampleAuthors.slice(0, 4).map((a) => ({ ...a, following: false }));
 
   return (
     <aside className="right-rail" aria-label="Recommendations">
+      <section className="rail-write-card">
+        <h3>Just start writing</h3>
+        <p className="rail-note">
+          Drafts autosave as you type. Publish when it feels true.
+        </p>
+        <Link href="/write" className="btn btn-sm">Write a story</Link>
+      </section>
       <section>
         <h3>Staff picks{fromDb ? "" : " · sample"}</h3>
         {staffPicks.length === 0 ? (
           <p className="rail-note">No stories yet.</p>
         ) : (
-          staffPicks.map((post) => (
-            <p key={post.slug} className="rail-pick">
-              <Link href={`/article/${post.slug}`}>{post.title}</Link>
-            </p>
-          ))
+          staffPicks.map((post) => {
+            const author = post.author ?? authorByUsername(post.authorUsername);
+            return (
+              <div key={post.slug} className="rail-pick-block">
+                {author ? (
+                  <p className="story-byline rail-byline">
+                    <Avatar name={author.name} color={author.color} />
+                    <Link href={`/author/${author.username}`}>{author.name}</Link>
+                  </p>
+                ) : null}
+                <p className="rail-pick">
+                  <Link href={`/article/${post.slug}`}>{post.title}</Link>
+                </p>
+              </div>
+            );
+          })
         )}
         <Link href="/home" className="rail-more">See the full list</Link>
       </section>

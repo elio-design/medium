@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { formatDate } from "@/lib/utils";
 import { Avatar } from "./StoryCard";
+import { ClapIcon } from "./Icons";
 
 type ResponseItem = {
   id: string;
@@ -147,7 +148,7 @@ export default function Responses({ postId }: { postId: string }) {
             <span className="muted">· {formatDate(item.createdAt)}</span>
           </p>
           <p>{item.text}</p>
-          <p className="story-meta">👏 {item.claps}</p>
+          <p className="story-meta"><span className="meta-stat"><ClapIcon size={17} /> {item.claps}</span></p>
         </article>
       ))}
     </section>

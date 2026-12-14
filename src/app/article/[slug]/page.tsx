@@ -5,6 +5,7 @@ import ArticleActions from "@/components/ArticleActions";
 import FollowButton from "@/components/FollowButton";
 import Responses from "@/components/Responses";
 import StoryCard, { Avatar } from "@/components/StoryCard";
+import { StarIcon } from "@/components/Icons";
 import { authorByUsername, postBySlug, samplePosts } from "@/lib/sample-data";
 import { getDbAuthor, getDbPostBySlug } from "@/lib/db-content";
 import { getCurrentUser } from "@/lib/auth-guard";
@@ -75,7 +76,7 @@ export default async function ArticlePage({
           <span>
             {post.publication ? `${post.publication} · ` : ""}
             {post.readingMinutes} min read · {formatDate(post.publishedAt)}
-            {post.memberOnly ? " · ★ Member-only" : ""}
+            {post.memberOnly ? <> · <span className="member-mark"><StarIcon size={13} /></span> Member-only</> : null}
             {post.isSample !== false ? " · sample story" : ""}
           </span>
         </div>
@@ -90,7 +91,7 @@ export default async function ArticlePage({
 
       <ArticleActions postId={post.slug} initialClaps={post.claps} commentCount={post.comments} />
 
-      <div className="article-cover" style={{ background: post.cover }} aria-hidden="true" />
+      <div className="article-cover" style={{ background: post.cover }} aria-hidden="true"><span className="cover-glyph cover-glyph-lg">{post.title.charAt(0)}</span></div>
       {post.isSample !== false ? (
         <p className="article-cover-caption">Sample cover artwork</p>
       ) : null}
