@@ -26,7 +26,7 @@
   "name": "inkwell-production",
   "private": true,
   "scripts": {
-    "build": "next build",
+    "build": "node scripts/migrate-if-configured.mjs && next build",
     "db:deploy": "prisma migrate deploy",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
