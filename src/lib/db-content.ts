@@ -256,7 +256,7 @@ async function getDbPostBySlugImpl(
   });
   if (!row) return null;
   const post = mapPost(row);
-  const more = await getDbPostsImpl({ authorUsername: post.authorUsername });
+  const more = await getDbPostsImpl({ authorUsername: post.authorUsername, limit: 4 });
   return {
     post,
     moreFromAuthor: (more ?? []).filter((p) => p.slug !== slug),
@@ -856,12 +856,14 @@ async function getDbRightRailImpl(viewerId?: string): Promise<{
 } | null> {
   const db = getDb();
   if (!db) return null;
-  const [posts, topics] = await Promise.all([
+  // Excluded-author lookup and topics run alongside the feed query's
+  // own exclusion check instead of after it (was a 4-step waterfall).
+  const [posts, topics, excluded] = await Promise.all([
     getDbPostsImpl({ viewerId, limit: 20 }),
     getDbTopicsImpl(7),
+    excludedAuthorIds(db, viewerId),
   ]);
   const staffPicks = [...(posts ?? [])].sort((a, b) => b.claps - a.claps).slice(0, 3);
-  const excluded = await excludedAuthorIds(db, viewerId);
   const authorRows = await db.user.findMany({
     where: {
       deletedAt: null,
@@ -893,20 +895,11 @@ async function getDbRightRailImpl(viewerId?: string): Promise<{
   };
 }
 
-async function getDbHeaderStateImpl(
-  userId: string,
-): Promise<{ username: string | null; name: string | null; unread: number } | null> {
+/** Unread notification count for the header badge (one indexed count). */
+async function getDbHeaderStateImpl(userId: string): Promise<number> {
   const db = getDb();
-  if (!db) return null;
-  const [user, unread] = await Promise.all([
-    db.user.findFirst({
-      where: { id: userId, deletedAt: null },
-      select: { username: true, name: true },
-    }),
-    db.notification.count({ where: { recipientId: userId, readAt: null } }),
-  ]);
-  if (!user) return null;
-  return { username: user.username, name: user.name, unread };
+  if (!db) return 0;
+  return db.notification.count({ where: { recipientId: userId, readAt: null } });
 }
 
 export const getDbPosts = (...args: Parameters<typeof getDbPostsImpl>): ReturnType<typeof getDbPostsImpl> =>
@@ -931,5 +924,17 @@ export const getDbUnreadCount = (...args: Parameters<typeof getDbUnreadCountImpl
   safeDbRead(() => getDbUnreadCountImpl(...args));
 export const getDbRightRail = (...args: Parameters<typeof getDbRightRailImpl>): ReturnType<typeof getDbRightRailImpl> =>
   safeDbRead(() => getDbRightRailImpl(...args));
-export const getDbHeaderState = (...args: Parameters<typeof getDbHeaderStateImpl>): ReturnType<typeof getDbHeaderStateImpl> =>
-  safeDbRead(() => getDbHeaderStateImpl(...args));
+export const getDbHeaderState = async (
+  ...args: Parameters<typeof getDbHeaderStateImpl>
+): Promise<number> => (await safeDbRead(() => getDbHeaderStateImpl(...args))) ?? 0;
+
+/** Stored theme only — layout must not load full profile/settings rows. */
+export async function getDbTheme(userId: string): Promise<string | null> {
+  const db = getDb();
+  if (!db) return null;
+  const row = await db.userSettings.findUnique({
+    where: { userId },
+    select: { theme: true },
+  });
+  return row?.theme ?? null;
+}

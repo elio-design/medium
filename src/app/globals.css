@@ -1233,3 +1233,98 @@ th { text-transform: none; letter-spacing: 0; }
 .guest-banner a { color: var(--ink); text-decoration: underline; }
 .account-menu-btn { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 8px 24px; color: var(--muted); font-size: 14px; font-family: inherit; cursor: pointer; }
 .account-menu-btn:hover { color: var(--ink); }
+
+/* ============================================================
+   Fix pass 2026-12-15: navigation feedback, account menu,
+   drawer empty state, layout-matched skeletons.
+   ============================================================ */
+/* Top progress bar: transform-only, theme accent. */
+.nav-progress {
+  position: fixed; top: 0; left: 0; right: 0; height: 3px;
+  z-index: 120; pointer-events: none; overflow: hidden;
+}
+.nav-progress-bar {
+  height: 100%; background: var(--primary);
+  transform-origin: left center;
+  animation: nav-progress-grow 8s cubic-bezier(.1, .6, .2, 1) forwards;
+}
+.nav-progress-done .nav-progress-bar {
+  animation: none; transform: scaleX(1);
+  transition: transform .18s var(--ease), opacity .3s var(--ease);
+  opacity: 0;
+}
+@keyframes nav-progress-grow {
+  0% { transform: scaleX(0); }
+  30% { transform: scaleX(.45); }
+  65% { transform: scaleX(.72); }
+  100% { transform: scaleX(.88); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress-bar { animation: none; transform: scaleX(.6); }
+  .nav-progress-done .nav-progress-bar { transition: none; }
+}
+
+/* Account menu button (was <details>/<summary>). */
+.account-menu-button {
+  display: inline-flex; padding: 0; border: 0; background: none;
+  cursor: pointer; border-radius: 50%;
+}
+.account-menu-button:hover .avatar { opacity: .85; }
+.account-menu-button:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+
+/* Notifications drawer empty state: fills the drawer tastefully. */
+.notif-empty {
+  flex: 1; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center;
+  padding: 32px 20px; gap: 10px;
+}
+.notif-empty-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; border-radius: 50%;
+  background: var(--surface-chip); color: var(--muted);
+  margin-bottom: 6px;
+}
+.notif-empty h3 {
+  margin: 0; color: var(--ink); font-family: var(--serif);
+  font-weight: 400; font-size: 24px;
+}
+.notif-empty p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.55; max-width: 300px; }
+.notif-empty-actions { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; justify-content: center; }
+.notif-empty .notif-empty-hint { font-size: 13px; color: var(--faint); margin-top: 14px; }
+.notif-skeleton-row { display: flex; gap: 12px; padding: 16px 4px; align-items: flex-start; }
+.notif-skeleton-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; margin-top: 6px; }
+.notif-skeleton-text { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+
+/* Layout-matched skeletons (feed rows / settings). */
+.skeleton-tabs { display: flex; gap: 24px; padding: 8px 0 18px; border-bottom: 1px solid var(--line); }
+.skeleton-tab { width: 64px; height: 16px; margin: 0; }
+.skeleton-row {
+  display: flex; gap: 32px; justify-content: space-between;
+  padding: 28px 0; border-bottom: 1px solid var(--line);
+}
+.skeleton-row-text { flex: 1; min-width: 0; }
+.skeleton-byline { width: 180px; height: 14px; }
+.skeleton-headline { width: 85%; height: 26px; }
+.skeleton-meta { width: 220px; height: 14px; }
+.skeleton-thumb { width: 160px; height: 107px; flex: none; margin: 0; }
+.skeleton-rail-head { width: 120px; height: 18px; }
+.skeleton-page-title { width: 220px; height: 40px; }
+.skeleton-section-head { width: 160px; height: 24px; margin-top: 36px; }
+.skeleton-theme-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 14px; margin: 16px 0 8px;
+}
+.skeleton-theme-card { height: 110px; margin: 0; }
+.skeleton-field { height: 44px; margin-top: 18px; }
+@media (max-width: 640px) {
+  .skeleton-thumb { width: 96px; height: 72px; }
+  .skeleton-row { gap: 16px; padding: 20px 0; }
+}
+
+/* Settings: a touch wider on desktop so the column feels deliberate,
+   not lost. Article measure stays 680px per the Medium doc. */
+@media (min-width: 1081px) {
+  .page-narrow { max-width: 760px; }
+}

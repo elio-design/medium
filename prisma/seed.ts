@@ -6,18 +6,43 @@ import {
   samplePublication,
   sampleTopics,
 } from "../src/lib/sample-data";
-import { excerpt, readingMinutes, slugify } from "../src/lib/utils";
+import { excerpt, slugify } from "../src/lib/utils";
 
 /**
- * Seeds clearly labeled sample content (isSample=true) so a fresh database
- * demonstrates the full product. Safe to re-run: everything upserts.
- * Remove sample rows before public launch.
+ * Sample-content sync. Runs on every deploy (see
+ * scripts/migrate-if-configured.mjs) and is safe by construction:
+ *
+ * - Every write targets rows flagged isSample=true, or creates new
+ *   sample rows. If a slug/username already exists on a REAL row
+ *   (isSample=false — a writer or guest got there first), that item is
+ *   skipped entirely; real content is never updated or overwritten.
+ * - Engagement (claps/comments/follows) is seeded only between sample
+ *   authors and sample posts, with deterministic counts, so re-runs
+ *   converge instead of accumulating.
+ * - Remove sample rows before public launch.
  */
 const prisma = new PrismaClient();
+
+const RESPONSE_POOL = [
+  "Sample response. This reframed how I think about the whole problem — saving it for the team.",
+  "Sample response. The second half especially. Would love a follow-up with examples.",
+  "Sample response. Disagree with one premise, but the argument is so clean I had to applaud.",
+  "Sample response. Read this twice. The quiet parts are doing the heavy lifting.",
+  "Sample response. Sending this to everyone I work with.",
+  "Sample response. This is the piece I wish existed when I started.",
+];
 
 async function main() {
   const users = new Map<string, string>();
   for (const author of sampleAuthors) {
+    const existing = await prisma.user.findUnique({
+      where: { username: author.username },
+      select: { id: true, isSample: true },
+    });
+    if (existing && !existing.isSample) {
+      console.log(`[seed] @${author.username} is a real account; skipping.`);
+      continue;
+    }
     const user = await prisma.user.upsert({
       where: { username: author.username },
       create: {
@@ -28,7 +53,13 @@ async function main() {
         profile: { create: { bio: author.bio } },
         settings: { create: { theme: "corporate" } },
       },
-      update: { name: author.name, isSample: true },
+      update: { name: author.name },
+    });
+    // Keep sample bios current without touching real profiles.
+    await prisma.profile.upsert({
+      where: { userId: user.id },
+      create: { userId: user.id, bio: author.bio },
+      update: { bio: author.bio },
     });
     users.set(author.username, user.id);
   }
@@ -43,38 +74,60 @@ async function main() {
 
   const ownerId = users.get("maya-chen");
   if (!ownerId) throw new Error("Seed owner missing");
-  const publication = await prisma.publication.upsert({
+  const existingPub = await prisma.publication.findUnique({
     where: { slug: samplePublication.slug },
-    create: {
-      slug: samplePublication.slug,
-      name: samplePublication.name,
-      description: samplePublication.description,
-      isSample: true,
-      ownerId,
-      members: { create: { userId: ownerId, role: "OWNER" } },
-    },
-    update: { name: samplePublication.name, description: samplePublication.description },
+    select: { id: true, isSample: true },
   });
+  const publication =
+    existingPub && !existingPub.isSample
+      ? null
+      : await prisma.publication.upsert({
+          where: { slug: samplePublication.slug },
+          create: {
+            slug: samplePublication.slug,
+            name: samplePublication.name,
+            description: samplePublication.description,
+            isSample: true,
+            ownerId,
+            members: { create: { userId: ownerId, role: "OWNER" } },
+          },
+          update: { name: samplePublication.name, description: samplePublication.description },
+        });
 
-  for (const post of samplePosts) {
+  const sampleUserIds = [...users.values()];
+
+  for (const [index, post] of samplePosts.entries()) {
     const authorId = users.get(post.authorUsername);
     if (!authorId) continue;
+    const existing = await prisma.post.findUnique({
+      where: { slug: post.slug },
+      select: { id: true, isSample: true },
+    });
+    if (existing && !existing.isSample) {
+      console.log(`[seed] /${post.slug} is real content; skipping.`);
+      continue;
+    }
     const contentText = post.body.join("\n\n");
+    // Sample bodies are short; the curated readingMinutes in
+    // sample-data is what cards should show (was computed as 1 min).
+    const fields = {
+      title: post.title,
+      subtitle: post.subtitle,
+      excerpt: excerpt(contentText),
+      contentText,
+      memberOnly: post.memberOnly,
+      publishedAt: new Date(post.publishedAt),
+      readingMinutes: post.readingMinutes,
+    };
     const record = await prisma.post.upsert({
       where: { slug: post.slug },
       create: {
         slug: post.slug,
-        title: post.title,
-        subtitle: post.subtitle,
-        excerpt: excerpt(contentText),
-        contentText,
+        ...fields,
         status: "PUBLISHED",
-        memberOnly: post.memberOnly,
         isSample: true,
-        publishedAt: new Date(post.publishedAt),
-        readingMinutes: readingMinutes(contentText),
         authorId,
-        publicationId: post.publication ? publication.id : null,
+        publicationId: post.publication && publication ? publication.id : null,
         topics: {
           create: post.topics.map((name) => ({
             topic: {
@@ -96,49 +149,111 @@ async function main() {
           })),
         },
       },
-      update: { title: post.title, subtitle: post.subtitle, contentText },
+      update: fields,
     });
 
-    // A starter draft for the first sample author.
-    if (post.slug === samplePosts[0].slug) {
-      await prisma.post.upsert({
-        where: { slug: "sample-starter-draft" },
-        create: {
-          slug: "sample-starter-draft",
-          title: "Sample starter draft",
-          subtitle: "Edit me in the editor once signed in.",
-          contentText: "This draft exists so the Stories manager has something to show.",
-          status: "DRAFT",
-          isSample: true,
-          authorId,
-        },
-        update: {},
+    // Deterministic sample claps: split the curated total across the
+    // other sample authors so cards show real, varied counts.
+    const clappers = sampleUserIds.filter((id) => id !== authorId);
+    const perClapper = Math.floor(post.claps / Math.max(clappers.length, 1));
+    for (const [i, userId] of clappers.entries()) {
+      const count = i === 0 ? post.claps - perClapper * (clappers.length - 1) : perClapper;
+      if (count <= 0) continue;
+      await prisma.clap.upsert({
+        where: { userId_postId: { userId, postId: record.id } },
+        create: { userId, postId: record.id, count },
+        update: { count },
       });
+    }
 
-      for (const comment of sampleComments) {
-        const commenterId = users.get(comment.username);
-        if (!commenterId) continue;
-        const existing = await prisma.comment.findFirst({
-          where: { postId: record.id, authorId: commenterId, content: comment.text },
+    // A few labeled sample responses per story (not the curated
+    // hundreds — those would be fake rows; counts stay honest-ish).
+    const responders = sampleAuthors.filter((a) => a.username !== post.authorUsername);
+    for (let r = 0; r < 3; r += 1) {
+      const responder = responders[(index + r) % responders.length];
+      const responderId = users.get(responder.username);
+      if (!responderId) continue;
+      const text = RESPONSE_POOL[(index * 3 + r) % RESPONSE_POOL.length];
+      const found = await prisma.comment.findFirst({
+        where: { postId: record.id, authorId: responderId, content: text },
+        select: { id: true },
+      });
+      if (!found) {
+        await prisma.comment.create({
+          data: {
+            postId: record.id,
+            authorId: responderId,
+            content: text,
+            createdAt: new Date(
+              new Date(post.publishedAt).getTime() + (r + 2) * 3_600_000,
+            ),
+          },
         });
-        if (!existing) {
-          await prisma.comment.create({
-            data: {
-              postId: record.id,
-              authorId: commenterId,
-              content: comment.text,
-              createdAt: new Date(comment.createdAt),
-            },
-          });
-        }
       }
     }
   }
 
-  // Sample follow graph: Maya follows Priya, Jonas follows Maya.
+  // Curated sample comments on the first story (existing behavior).
+  const firstPost = await prisma.post.findUnique({
+    where: { slug: samplePosts[0].slug },
+    select: { id: true, isSample: true },
+  });
+  if (firstPost?.isSample) {
+    for (const comment of sampleComments) {
+      const commenterId = users.get(comment.username);
+      if (!commenterId) continue;
+      const found = await prisma.comment.findFirst({
+        where: { postId: firstPost.id, authorId: commenterId, content: comment.text },
+        select: { id: true },
+      });
+      if (!found) {
+        await prisma.comment.create({
+          data: {
+            postId: firstPost.id,
+            authorId: commenterId,
+            content: comment.text,
+            createdAt: new Date(comment.createdAt),
+          },
+        });
+      }
+    }
+    const authorId = users.get(samplePosts[0].authorUsername);
+    if (authorId) {
+      const draft = await prisma.post.findUnique({
+        where: { slug: "sample-starter-draft" },
+        select: { isSample: true },
+      });
+      if (!draft || draft.isSample) {
+        await prisma.post.upsert({
+          where: { slug: "sample-starter-draft" },
+          create: {
+            slug: "sample-starter-draft",
+            title: "Sample starter draft",
+            subtitle: "Edit me in the editor once signed in.",
+            contentText: "This draft exists so the Stories manager has something to show.",
+            status: "DRAFT",
+            isSample: true,
+            authorId,
+          },
+          update: {},
+        });
+      }
+    }
+  }
+
+  // Sample follow graph: a denser web so follower counts and the
+  // Following feed look alive. Sample-to-sample only.
   const pairs: Array<[string, string]> = [
     ["maya-chen", "priya-nair"],
     ["jonas-reyes", "maya-chen"],
+    ["priya-nair", "maya-chen"],
+    ["elena-voss", "maya-chen"],
+    ["marcus-lee", "priya-nair"],
+    ["maya-chen", "elena-voss"],
+    ["jonas-reyes", "priya-nair"],
+    ["priya-nair", "jonas-reyes"],
+    ["elena-voss", "jonas-reyes"],
+    ["marcus-lee", "maya-chen"],
   ];
   for (const [follower, following] of pairs) {
     const followerId = users.get(follower);
@@ -151,7 +266,7 @@ async function main() {
     });
   }
 
-  console.log("Seed complete: sample authors, topics, publication, posts, comments, follows.");
+  console.log("Seed complete: sample authors, topics, publication, posts, claps, responses, follows.");
 }
 
 main()

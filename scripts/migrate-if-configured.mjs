@@ -6,9 +6,11 @@ import { spawnSync } from "node:child_process";
 // DATABASE_URL the app uses at runtime. Without any database URL the
 // build proceeds in labeled sample mode.
 //
-// After migrating, seed labeled sample content ONLY if the posts table
-// is completely empty (fresh database). Existing content — sample or
-// real — is never touched, so redeploys cannot overwrite writers' work.
+// After migrating, sync labeled sample content on every deploy. The
+// seed only creates/updates isSample=true rows and skips any slug or
+// username owned by a real row, so writer/guest content is never
+// touched; this lets sample enrichment (counts, reading times) reach
+// an already-seeded database.
 // A seed failure is logged loudly but does not fail the build: a content
 // problem should not brick deployment of a working site; the empty-state
 // UI and /api/health still report honestly.
@@ -36,26 +38,15 @@ if (migrate.status !== 0) {
 console.log("[migrate] Migrations applied.");
 
 try {
-  const { PrismaClient } = await import("@prisma/client");
-  const prisma = new PrismaClient({ datasources: { db: { url: directUrl } } });
-  try {
-    const postCount = await prisma.post.count();
-    if (postCount > 0) {
-      console.log(`[seed] ${postCount} post(s) already exist; skipping sample seed.`);
-    } else {
-      console.log("[seed] Empty database; seeding labeled sample content...");
-      const seed = spawnSync("npx", ["tsx", "prisma/seed.ts"], {
-        stdio: "inherit",
-        env,
-      });
-      if (seed.status !== 0) {
-        console.error("[seed] WARNING: sample seed failed; site will deploy with empty states.");
-      } else {
-        console.log("[seed] Sample content seeded.");
-      }
-    }
-  } finally {
-    await prisma.$disconnect();
+  console.log("[seed] Syncing labeled sample content (sample rows only)...");
+  const seed = spawnSync("npx", ["tsx", "prisma/seed.ts"], {
+    stdio: "inherit",
+    env,
+  });
+  if (seed.status !== 0) {
+    console.error("[seed] WARNING: sample seed failed; existing content unchanged.");
+  } else {
+    console.log("[seed] Sample content synced.");
   }
 } catch (error) {
   console.error("[seed] WARNING: could not check/seed sample content:", error?.message ?? error);

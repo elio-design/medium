@@ -5,6 +5,7 @@ import { getDb } from "./db";
 export type CurrentUser = {
   id: string;
   name?: string | null;
+  username?: string | null;
   email?: string | null;
   image?: string | null;
   /** Role from the database row, never from a client/session claim. */
@@ -40,7 +41,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     }
     const row = await db.user.findFirst({
       where: { id: session.user.id, deletedAt: null },
-      select: { id: true, name: true, email: true, image: true, role: true },
+      select: { id: true, name: true, username: true, email: true, image: true, role: true },
     });
     if (!row) return null;
     return row;

@@ -233,9 +233,15 @@ export default function NotificationBell({ unread }: { unread: number }) {
 
             {!data && !error ? (
               <div aria-busy="true" aria-label="Loading notifications">
-                <div className="skeleton-bar" />
-                <div className="skeleton-bar skeleton-line-short" />
-                <div className="skeleton-bar" />
+                {[0, 1, 2].map((i) => (
+                  <div className="notif-skeleton-row" key={i} aria-hidden="true">
+                    <span className="skeleton-bar notif-skeleton-dot" />
+                    <span className="notif-skeleton-text">
+                      <span className="skeleton-bar" />
+                      <span className="skeleton-bar skeleton-line-short" />
+                    </span>
+                  </div>
+                ))}
               </div>
             ) : data?.mode === "signed-out" ? (
               <div className="empty-state notif-drawer-empty">
@@ -264,9 +270,30 @@ export default function NotificationBell({ unread }: { unread: number }) {
                 ) : null}
                 <div className="notif-drawer-list">
                   {data.items.length === 0 ? (
-                    <div className="empty-state notif-drawer-empty">
+                    <div className="notif-empty">
+                      <span className="notif-empty-icon" aria-hidden="true">
+                        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
+                          <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+                        </svg>
+                      </span>
                       <h3>You’re all caught up</h3>
-                      <p>New responses, followers, and stories will appear here.</p>
+                      <p>
+                        When someone responds to your stories, follows you, or
+                        publishes in a topic you follow, it will land here.
+                      </p>
+                      <div className="notif-empty-actions">
+                        <Link href="/home" className="btn btn-green btn-sm" onClick={close}>
+                          Explore stories
+                        </Link>
+                        <Link href="/write" className="btn btn-outline btn-sm" onClick={close}>
+                          Write a story
+                        </Link>
+                      </div>
+                      <p className="notif-empty-hint">
+                        Tip: follow writers and topics to fill this inbox with
+                        stories worth your time.
+                      </p>
                     </div>
                   ) : (
                     data.items.map((item) => (

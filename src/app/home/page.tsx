@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import StoryCard from "@/components/StoryCard";
 import RightRail from "@/components/RightRail";
@@ -98,7 +99,9 @@ export default async function HomePage({
           posts.map((post) => <StoryCard key={post.slug} post={post} />)
         )}
       </div>
-      <RightRail />
+      <Suspense fallback={<aside className="right-rail" aria-hidden="true"><div className="skeleton-bar" /><div className="skeleton-bar skeleton-line-short" /><div className="skeleton-bar" /></aside>}>
+        <RightRail />
+      </Suspense>
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { getDb } from "@/lib/db";
 import { getDbHeaderState } from "@/lib/db-content";
 import { initials } from "@/lib/utils";
 import NotificationBell from "./NotificationBell";
+import AccountMenu from "./AccountMenu";
 import GuestButton, { ExitGuestButton } from "./GuestButton";
 import { isGuestEmail } from "@/lib/guest";
 import { SearchIcon, WriteIcon } from "./Icons";
@@ -14,11 +15,12 @@ import { SearchIcon, WriteIcon } from "./Icons";
 export default async function Header() {
   const dbConfigured = getDb() !== null;
   const user = dbConfigured ? await getCurrentUser() : null;
-  const state = user ? await getDbHeaderState(user.id) : null;
-
-  const unread = state ? state.unread : dbConfigured ? 0 : 2;
-  const displayName = state?.name ?? user?.name ?? null;
-  const profileHref = state?.username ? `/author/${state.username}` : "/settings";
+  // Username/name ride along on getCurrentUser; the header only needs
+  // the unread count, so this is one small query instead of two.
+  const unread = user ? await getDbHeaderState(user.id) : dbConfigured ? 0 : 2;
+  const state = user ? { username: user.username, name: user.name } : null;
+  const displayName = user?.name ?? null;
+  const profileHref = user?.username ? `/author/${user.username}` : "/settings";
   const isGuest = isGuestEmail(user?.email);
   const avatarText = isGuest ? "G" : displayName ? initials(displayName) : dbConfigured ? "?" : "B";
 
@@ -50,11 +52,7 @@ export default async function Header() {
               <Link href="/signin" className="btn btn-sm header-cta">Get started</Link>
             </>
           ) : null}
-          <details className="account-menu">
-            <summary aria-label="Account menu">
-              <span className="avatar avatar-sm avatar-ink">{avatarText}</span>
-            </summary>
-            <div className="account-dropdown">
+          <AccountMenu avatarText={avatarText}>
               <p className="account-note">
                 {isGuest
                   ? "Guest"
@@ -79,8 +77,7 @@ export default async function Header() {
                   <GuestButton className="account-menu-btn" />
                 </span>
               ) : null}
-            </div>
-          </details>
+          </AccountMenu>
         </nav>
       </div>
     </header>

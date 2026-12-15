@@ -6,10 +6,11 @@ import GuestBanner from "@/components/GuestBanner";
 import Footer from "@/components/Footer";
 import ScrollReveal from "@/components/ScrollReveal";
 import BottomNav from "@/components/BottomNav";
+import NavigationProgress from "@/components/NavigationProgress";
 import { appUrl } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
-import { getDbSettings } from "@/lib/db-content";
+import { getDbTheme } from "@/lib/db-content";
 import {
   parseThemePreference,
   THEMES,
@@ -56,8 +57,8 @@ async function resolveThemePreference(): Promise<ThemePreference> {
   if (getDb()) {
     const user = await getCurrentUser();
     if (user) {
-      const settings = await getDbSettings(user.id);
-      if (settings) return parseThemePreference(settings.theme);
+      const theme = await getDbTheme(user.id);
+      if (theme) return parseThemePreference(theme);
     }
   }
   return "corporate";
@@ -75,6 +76,7 @@ export default async function RootLayout({
       suppressHydrationWarning
     >
       <body>
+        <NavigationProgress />
         <a href="#main" className="skip-link">
           Skip to content
         </a>
