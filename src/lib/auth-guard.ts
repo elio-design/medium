@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { auth } from "./auth";
 import { getDb } from "./db";
 
@@ -14,11 +15,16 @@ export type CurrentUser = {
  * Returns the signed-in user or null. API routes must treat null as 401.
  * There is deliberately no development auth bypass.
  *
- * When a database is configured the user row is re-read on every call:
+ * When a database is configured the user row is re-read on every request:
  * role changes and suspensions (soft-delete via `deletedAt`, set by the
  * moderation UI) take effect immediately, even with a live session.
+ *
+ * Wrapped in React `cache()` so the layout, header, guest banner, right
+ * rail, and page share one session + user lookup per request instead of
+ * repeating the same two database round-trips up to five times. The memo
+ * is request-scoped only — nothing is cached across requests.
  */
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   try {
     const session = await auth();
     if (!session?.user?.id) return null;
@@ -42,4 +48,4 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     // Auth not configured yet (no secret/providers): fail closed.
     return null;
   }
-}
+});
