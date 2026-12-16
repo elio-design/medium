@@ -5,6 +5,7 @@ import type { Metadata } from "next";
 import ArticleActions from "@/components/ArticleActions";
 import FollowButton from "@/components/FollowButton";
 import Responses from "@/components/Responses";
+import PaywallModal from "@/components/PaywallModal";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { StarIcon } from "@/components/Icons";
 import CoverArt from "@/components/CoverArt";
@@ -134,15 +135,7 @@ export default async function ArticlePage({
       </div>
 
       {post.memberOnly && !canReadFull ? (
-        <div className="paywall">
-          <h2>Read the rest of this story</h2>
-          <p>
-            This is a member-only{post.isSample !== false ? " sample" : ""} story.
-            Memberships are feature-flagged off for the free launch — no
-            payment is taken.
-          </p>
-          <Link href="/signin" className="btn btn-green">Continue as guest or sign in</Link>
-        </div>
+        <PaywallModal authorName={author.name} authorUsername={author.username} publicationName={post.publication} publicationSlug={post.publicationSlug} />
       ) : null}
 
       <div className="article-tags">

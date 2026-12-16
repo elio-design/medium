@@ -143,3 +143,39 @@ export const moderationQuerySchema = z.object({
 });
 
 export type ModerationActionInput = z.infer<typeof moderationActionSchema>;
+
+export const createPublicationSchema = z.strictObject({
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(500).default(""),
+  category: z.string().trim().max(50).default(""),
+  isPremium: z.boolean().default(false),
+  monthlyPriceCents: z.number().int().min(0).max(100_000).optional(),
+  yearlyPriceCents: z.number().int().min(0).max(1_000_000).optional(),
+});
+
+export const updatePublicationSchema = createPublicationSchema.partial();
+
+export const publicationMemberSchema = z.strictObject({
+  username: z.string().trim().min(1).max(60),
+  role: z.enum(["EDITOR", "WRITER"]).default("WRITER"),
+});
+
+export const submissionSchema = z.strictObject({
+  postSlug: z.string().trim().min(1).max(200),
+});
+
+export const reviewSubmissionSchema = z.strictObject({
+  action: z.enum(["approve", "reject"]),
+  note: z.string().trim().max(1000).optional(),
+});
+
+export const subscriptionSchema = z.strictObject({
+  targetType: z.enum(["writer", "publication"]),
+  targetId: z.string().trim().min(1).max(120),
+  tier: z.enum(["free", "premium"]).default("premium"),
+  interval: z.enum(["monthly", "yearly"]).default("monthly"),
+});
+
+export const commissionSchema = z.strictObject({
+  commissionPercent: z.number().int().min(0).max(90),
+});

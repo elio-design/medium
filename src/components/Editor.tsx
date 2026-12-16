@@ -22,9 +22,10 @@ const emptyDraft: Draft = {
   license: "all-rights-reserved",
 };
 
-export default function Editor({ topics }: { topics: string[] }) {
+export default function Editor({ topics, publications = [] }: { topics: string[]; publications?: { slug: string; name: string; member: boolean }[] }) {
   const [draft, setDraft] = useState<Draft>(emptyDraft);
   const [showPublish, setShowPublish] = useState(false);
+  const [publicationSlug, setPublicationSlug] = useState("");
   const [status, setStatus] = useState("Draft saved locally");
   const bodyRef = useRef<HTMLTextAreaElement>(null);
 
@@ -92,13 +93,33 @@ export default function Editor({ topics }: { topics: string[] }) {
           tags: [],
           memberOnly: draft.memberOnly,
           license: draft.license,
-          publish,
+          // Members publish directly under their publication; submitting
+          // to a publication you don't belong to goes through review.
+          ...(publish && publicationSlug && publications.find((p) => p.slug === publicationSlug)?.member
+            ? { publicationSlug }
+            : {}),
+          publish: publish && !(publicationSlug && !publications.find((p) => p.slug === publicationSlug)?.member),
         }),
       });
       const data = (await res.json().catch(() => null)) as
         | { post?: { slug: string }; error?: { message?: string } }
         | null;
       if (res.ok && data?.post) {
+        const target = publications.find((p) => p.slug === publicationSlug);
+        if (publish && publicationSlug && target && !target.member) {
+          const sub = await fetch(`/api/publications/${publicationSlug}/submissions`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ postSlug: data.post.slug }),
+          });
+          if (sub.ok) {
+            window.localStorage.removeItem(STORAGE_KEY);
+            setShowPublish(false);
+            setStatus(`Submitted to ${target.name} — an editor will review it before it publishes.`);
+            return;
+          }
+          setStatus("Draft saved, but submission failed. Try again from the publish panel.");
+          return;
+        }
         window.localStorage.removeItem(STORAGE_KEY);
         window.location.href = `/article/${data.post.slug}`;
         return;
@@ -186,6 +207,17 @@ export default function Editor({ topics }: { topics: string[] }) {
               </button>
             ))}
           </div>
+          <label className="field-row">
+            Publish to
+            <select value={publicationSlug} onChange={(e) => setPublicationSlug(e.target.value)}>
+              <option value="">Independently (your profile)</option>
+              {publications.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name}{p.member ? "" : " — submit for review"}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="check-row">
             <input
               type="checkbox"

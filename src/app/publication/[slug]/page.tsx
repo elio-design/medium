@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
+import Image from "next/image";
 import FollowButton from "@/components/FollowButton";
+import SubscribePanel from "@/components/SubscribePanel";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDbPublication } from "@/lib/db-content";
-import { samplePosts, samplePublication } from "@/lib/sample-data";
-import { formatCount } from "@/lib/utils";
+import { samplePosts, samplePublications } from "@/lib/sample-data";
+import { formatCount, priceLabel } from "@/lib/utils";
 
 // Reads from PostgreSQL when configured (sample fallback otherwise).
 export const dynamic = "force-dynamic";
@@ -21,9 +23,8 @@ export async function generateMetadata({
   if (fromDb) {
     return { title: fromDb.publication.name, description: fromDb.publication.description };
   }
-  return {
-    title: slug === samplePublication.slug ? samplePublication.name : "Publication not found",
-  };
+  const sample = samplePublications.find((p) => p.slug === slug);
+  return { title: sample ? sample.name : "Publication not found", description: sample?.description };
 }
 
 export default async function PublicationPage({
@@ -37,15 +38,18 @@ export default async function PublicationPage({
 
   if (!fromDb) {
     // No database configured: labeled sample fallback.
-    if (slug !== samplePublication.slug) notFound();
-    const posts = samplePosts.filter((p) => p.publication === samplePublication.name);
+    const sample = samplePublications.find((p) => p.slug === slug);
+    if (!sample) notFound();
+    const posts = samplePosts.filter((p) => p.publication === sample.name);
     return (
       <div className="page">
-        <p className="muted">Publication · sample</p>
-        <h1>{samplePublication.name}</h1>
-        <p className="page-lede">{samplePublication.description}</p>
-        <p className="profile-stats">{formatCount(samplePublication.followers)} followers</p>
-        <FollowButton targetType="publication" targetId={samplePublication.slug} />
+        {sample.coverImageUrl ? <div className="pub-hero-cover"><Image src={sample.coverImageUrl} alt="" width={1200} height={480} sizes="(max-width: 768px) 100vw, 800px" className="cover-photo" priority /></div> : null}
+        <p className="muted">Publication · {sample.category} · sample <span className={sample.isPremium ? "badge badge-premium" : "badge"}>{sample.isPremium ? `Premium · ${priceLabel(sample.monthlyPriceCents)}/mo` : "Free"}</span></p>
+        <h1>{sample.name}</h1>
+        <p className="page-lede">{sample.description}</p>
+        <p className="profile-stats">{formatCount(sample.followers)} followers</p>
+        <FollowButton targetType="publication" targetId={sample.slug} />
+        <SubscribePanel targetType="publication" targetId={sample.slug} name={sample.name} monthlyPriceCents={sample.monthlyPriceCents} yearlyPriceCents={sample.yearlyPriceCents} />
         <div style={{ marginTop: 24 }}>
           {posts.map((post) => (
             <StoryCard key={post.slug} post={post} />
@@ -56,9 +60,12 @@ export default async function PublicationPage({
   }
 
   const { publication, posts, members } = fromDb;
+  const viewerMember = user ? members.find((m) => m.id === user.id) : undefined;
+  const canManage = Boolean(user && (publication.ownerId === user.id || viewerMember?.role === "OWNER" || viewerMember?.role === "EDITOR"));
   return (
     <div className="page">
-      <p className="muted">Publication{publication.isSample ? " · sample" : ""}</p>
+      {publication.coverUrl ? <div className="pub-hero-cover"><Image src={publication.coverUrl} alt="" width={1200} height={480} sizes="(max-width: 768px) 100vw, 800px" className="cover-photo" priority /></div> : null}
+      <p className="muted">Publication{publication.category ? ` · ${publication.category}` : ""}{publication.isSample ? " · sample" : ""} <span className={publication.isPremium ? "badge badge-premium" : "badge"}>{publication.isPremium ? `Premium · ${priceLabel(publication.monthlyPriceCents)}/mo` : "Free"}</span></p>
       <h1>{publication.name}</h1>
       <p className="page-lede">{publication.description}</p>
       <p className="profile-stats">
@@ -70,6 +77,8 @@ export default async function PublicationPage({
         targetId={publication.slug}
         initialFollowing={publication.following}
       />
+      {canManage ? <p><Link href={`/publication/${publication.slug}/settings`} className="btn btn-outline btn-sm">Manage publication &amp; submissions</Link></p> : null}
+      <SubscribePanel targetType="publication" targetId={publication.slug} name={publication.name} monthlyPriceCents={publication.monthlyPriceCents} yearlyPriceCents={publication.yearlyPriceCents} />
       <div style={{ marginTop: 24 }}>
         {posts.length === 0 ? (
           <div className="empty-state">

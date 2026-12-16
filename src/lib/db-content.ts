@@ -479,7 +479,35 @@ export type DbPublicationSummary = {
   followers: number;
   isSample: boolean;
   following: boolean;
+  category?: string | null;
+  isPremium?: boolean;
+  monthlyPriceCents?: number | null;
+  yearlyPriceCents?: number | null;
+  coverUrl?: string | null;
+  createdAt?: string;
+  storyCount?: number;
+  memberCount?: number;
+  ownerId?: string;
 };
+
+async function getDbPublicationsImpl(): Promise<DbPublicationSummary[] | null> {
+  const db = getDb();
+  if (!db) return null;
+  const rows = await db.publication.findMany({
+    take: 100,
+    orderBy: [{ follows: { _count: "desc" } }, { createdAt: "desc" }],
+    include: { _count: { select: { follows: true, posts: true, members: true } } },
+  });
+  return rows.map((pub) => ({
+    id: pub.id, name: pub.name, slug: pub.slug,
+    description: pub.description ?? "", followers: pub._count.follows,
+    isSample: pub.isSample, following: false, category: pub.category,
+    isPremium: pub.isPremium, monthlyPriceCents: pub.monthlyPriceCents,
+    yearlyPriceCents: pub.yearlyPriceCents, coverUrl: pub.coverUrl,
+    createdAt: pub.createdAt.toISOString(), storyCount: pub._count.posts,
+    memberCount: pub._count.members, ownerId: pub.ownerId,
+  }));
+}
 
 async function getDbPublicationImpl(
   slug: string,
@@ -494,7 +522,7 @@ async function getDbPublicationImpl(
   const publication = await db.publication.findUnique({
     where: { slug },
     include: {
-      _count: { select: { follows: true } },
+      _count: { select: { follows: true, posts: true, members: true } },
       members: {
         take: 50,
         orderBy: { createdAt: "asc" },
@@ -539,6 +567,15 @@ async function getDbPublicationImpl(
       followers: publication._count.follows,
       isSample: publication.isSample,
       following,
+      category: publication.category,
+      isPremium: publication.isPremium,
+      monthlyPriceCents: publication.monthlyPriceCents,
+      yearlyPriceCents: publication.yearlyPriceCents,
+      coverUrl: publication.coverUrl,
+      createdAt: publication.createdAt.toISOString(),
+      storyCount: publication._count.posts,
+      memberCount: publication._count.members,
+      ownerId: publication.ownerId,
     },
     posts: posts ?? [],
     members: members.map((m) => ({
@@ -1014,6 +1051,12 @@ const getCachedPublication = unstable_cache(
   PUBLIC_CACHE,
 );
 
+const getCachedPublications = unstable_cache(
+  async () => getDbPublicationsImpl(),
+  ["inkwell-public-publications"],
+  PUBLIC_CACHE,
+);
+
 const getCachedRightRail = unstable_cache(
   async () => getDbRightRailImpl(),
   ["inkwell-public-right-rail"],
@@ -1287,3 +1330,6 @@ export const getDbTheme = cache(
     return row?.theme ?? null;
   },
 );
+
+export const getDbPublications = (): ReturnType<typeof getDbPublicationsImpl> =>
+  safeDbRead(() => getCachedPublications());

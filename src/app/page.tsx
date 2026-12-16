@@ -20,16 +20,20 @@ export default async function LandingPage() {
     ? dbTopics.map((t) => ({ name: t.name, slug: t.slug }))
     : sampleTopics.map((name) => ({ name, slug: slugify(name) }));
   const hasSample = all.some((post) => post.isSample !== false);
+  // Mann's rotating hero: one of three clean designs per visit.
+  const heroVariant = Math.floor(Math.random() * 3) + 1;
+  const heroCopy = [
+    { title: "Human stories & ideas.", sub: "A place to read, write, and deepen your understanding of the topics that matter to you." },
+    { title: "Stories worth your attention.", sub: "Independent writers and publications, publishing work that respects your time." },
+    { title: "Read deeply. Write honestly.", sub: "Follow writers and publications, save what matters, and publish your own work." },
+  ][heroVariant - 1];
   return (
     <>
-      <section className="hero">
+      <section className={`hero hero-v${heroVariant}`}>
         <div className="hero-inner">
           <div className="hero-copy">
-            <h1>Human stories &amp; ideas.</h1>
-            <p>
-              A place to read, write, and deepen your understanding of the
-              topics that matter to you.
-            </p>
+            <h1>{heroCopy.title}</h1>
+            <p>{heroCopy.sub}</p>
             <div className="hero-actions">
               <Link href="/home" className="btn hero-cta">Start reading</Link>
               <GuestButton className="btn btn-outline hero-cta" />
@@ -91,6 +95,7 @@ export default async function LandingPage() {
           {latest.map((post, index) => (
             <StoryCard key={post.slug} post={post} priority={index < 2} />
           ))}
+          <Link href="/publications" className="btn btn-outline" style={{ marginTop: 28, marginRight: 12 }}>Browse publications</Link>
           <Link href="/home" className="btn btn-outline" style={{ marginTop: 28 }}>
             See more stories
           </Link>

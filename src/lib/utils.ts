@@ -55,3 +55,8 @@ export function initials(name: string): string {
     .map((part) => part[0]?.toUpperCase() ?? "")
     .join("");
 }
+
+export function priceLabel(cents?: number | null): string {
+  if (!cents) return "Free";
+  return `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)}`;
+}

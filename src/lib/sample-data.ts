@@ -129,13 +129,22 @@ export const sampleTopics = [
   "Artificial Intelligence",
 ];
 
-export const samplePublication = {
-  slug: "the-workshop",
-  name: "The Workshop",
-  description:
-    "A sample publication about how good work actually gets made — process, tools, and honest post-mortems.",
-  followers: 34000,
+export type SamplePublication = {
+  slug: string; name: string; description: string; followers: number;
+  category: string; isPremium: boolean; monthlyPriceCents?: number; yearlyPriceCents?: number;
+  coverImageUrl: string; ownerUsername: string; memberUsernames: string[]; createdAt: string;
 };
+
+// Covers curl-verified 200 image/jpeg on 2026-12-16 (Pexels CDN).
+export const samplePublications: SamplePublication[] = [
+  { slug: "the-workshop", name: "The Workshop", description: "A sample publication about how good work actually gets made — process, tools, and honest post-mortems.", followers: 34000, category: "Business", isPremium: false, coverImageUrl: pexelsPhoto(3184291), ownerUsername: "maya-chen", memberUsernames: ["maya-chen","tom-okafor","jonas-reyes"], createdAt: "2026-11-02T09:00:00Z" },
+  { slug: "signal-and-noise", name: "Signal & Noise", description: "Sample publication on artificial intelligence, software, and separating real capability from demo theatre.", followers: 51200, category: "Artificial Intelligence", isPremium: true, monthlyPriceCents: 600, yearlyPriceCents: 6000, coverImageUrl: pexelsPhoto(3861969), ownerUsername: "sofia-marino", memberUsernames: ["sofia-marino","jonas-reyes","elena-voss"], createdAt: "2026-12-08T09:00:00Z" },
+  { slug: "the-long-view", name: "The Long View", description: "Sample essays on money, careers, and decisions that compound quietly over decades.", followers: 28900, category: "Money", isPremium: true, monthlyPriceCents: 500, yearlyPriceCents: 5000, coverImageUrl: pexelsPhoto(590041), ownerUsername: "marcus-lee", memberUsernames: ["marcus-lee","amara-osei","tom-okafor"], createdAt: "2026-12-11T09:00:00Z" },
+  { slug: "field-notes", name: "Field Notes", description: "Sample publication for science and health writing grounded in evidence and everyday life.", followers: 19700, category: "Science", isPremium: false, coverImageUrl: pexelsPhoto(373912), ownerUsername: "elena-voss", memberUsernames: ["elena-voss","david-kim","priya-nair"], createdAt: "2026-12-13T09:00:00Z" },
+  { slug: "city-limits", name: "City Limits", description: "Sample stories about culture, cities, bookshops, and the economics of everyday things.", followers: 15400, category: "Culture", isPremium: false, coverImageUrl: pexelsPhoto(1105766), ownerUsername: "amara-osei", memberUsernames: ["amara-osei","priya-nair","maya-chen"], createdAt: "2026-12-14T09:00:00Z" },
+];
+
+export const samplePublication = samplePublications[0];
 
 export const samplePosts: SamplePost[] = [
   {

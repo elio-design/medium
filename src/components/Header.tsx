@@ -65,8 +65,12 @@ export default async function Header() {
               {state ? <Link href={profileHref}>Profile</Link> : null}
               {!dbConfigured ? <Link href="/author/maya-chen">Profile</Link> : null}
               {user?.role === "ADMIN" ? (
-                <Link href="/admin/moderation">Moderation</Link>
+                <>
+                  <Link href="/admin/moderation">Moderation</Link>
+                  <Link href="/admin/overview">Admin overview</Link>
+                </>
               ) : null}
+              <Link href="/publications">Publications</Link>
               <Link href="/library">Library</Link>
               <Link href="/home">Stories</Link>
               <Link href="/settings">Settings</Link>

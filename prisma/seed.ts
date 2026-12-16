@@ -3,7 +3,7 @@ import {
   sampleAuthors,
   sampleComments,
   samplePosts,
-  samplePublication,
+  samplePublications,
   sampleTopics,
 } from "../src/lib/sample-data";
 import { excerpt, slugify } from "../src/lib/utils";
@@ -72,28 +72,38 @@ async function main() {
     });
   }
 
-  const ownerId = users.get("maya-chen");
-  if (!ownerId) throw new Error("Seed owner missing");
-  const existingPub = await prisma.publication.findUnique({
-    where: { slug: samplePublication.slug },
-    select: { id: true, isSample: true },
-  });
-  const publication =
-    existingPub && !existingPub.isSample
-      ? null
-      : await prisma.publication.upsert({
-          where: { slug: samplePublication.slug },
-          create: {
-            slug: samplePublication.slug,
-            name: samplePublication.name,
-            description: samplePublication.description,
-            isSample: true,
-            ownerId,
-            members: { create: { userId: ownerId, role: "OWNER" } },
-          },
-          update: { name: samplePublication.name, description: samplePublication.description },
-        });
-
+  // Sample publications (guarded: real slug owners are skipped).
+  const publications = new Map<string, string>();
+  for (const pub of samplePublications) {
+    const ownerId = users.get(pub.ownerUsername);
+    if (!ownerId) continue;
+    const existingPub = await prisma.publication.findUnique({
+      where: { slug: pub.slug },
+      select: { id: true, isSample: true },
+    });
+    if (existingPub && !existingPub.isSample) continue;
+    const fields = {
+      name: pub.name, description: pub.description, coverUrl: pub.coverImageUrl,
+      category: pub.category, isPremium: pub.isPremium,
+      monthlyPriceCents: pub.monthlyPriceCents ?? null,
+      yearlyPriceCents: pub.yearlyPriceCents ?? null,
+    };
+    const record = await prisma.publication.upsert({
+      where: { slug: pub.slug },
+      create: { slug: pub.slug, ...fields, isSample: true, ownerId, createdAt: new Date(pub.createdAt) },
+      update: fields,
+    });
+    publications.set(pub.name, record.id);
+    for (const [i, username] of pub.memberUsernames.entries()) {
+      const userId = users.get(username);
+      if (!userId) continue;
+      await prisma.publicationMember.upsert({
+        where: { publicationId_userId: { publicationId: record.id, userId } },
+        create: { publicationId: record.id, userId, role: i === 0 ? "OWNER" : i === 1 ? "EDITOR" : "WRITER" },
+        update: {},
+      });
+    }
+  }
   const sampleUserIds = [...users.values()];
 
   for (const [index, post] of samplePosts.entries()) {
@@ -108,6 +118,11 @@ async function main() {
       continue;
     }
     const contentText = post.body.join("\n\n");
+    const topicPub: Record<string, string> = {
+      "Artificial Intelligence": "Signal & Noise", Programming: "Signal & Noise",
+      Money: "The Long View", Science: "Field Notes", Health: "Field Notes", Culture: "City Limits",
+    };
+    const pubName = post.publication ?? post.topics.map((t) => topicPub[t]).find(Boolean);
     // Sample bodies are short; the curated readingMinutes in
     // sample-data is what cards should show (was computed as 1 min).
     const fields = {
@@ -130,7 +145,7 @@ async function main() {
         status: "PUBLISHED",
         isSample: true,
         authorId,
-        publicationId: post.publication && publication ? publication.id : null,
+        publicationId: pubName ? (publications.get(pubName) ?? null) : null,
         topics: {
           create: post.topics.map((name) => ({
             topic: {
@@ -152,7 +167,12 @@ async function main() {
           })),
         },
       },
-      update: fields,
+      update: {
+        ...fields,
+        ...(pubName && publications.get(pubName)
+          ? { publicationId: publications.get(pubName) }
+          : {}),
+      },
     });
 
     // Deterministic sample claps: split the curated total across the

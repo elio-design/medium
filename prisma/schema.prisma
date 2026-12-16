@@ -56,6 +56,12 @@ enum ReportStatus {
   DISMISSED
 }
 
+enum SubmissionStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum SubscriptionStatus {
   INCOMPLETE
   TRIALING
@@ -109,6 +115,9 @@ model User {
   blockedBy    Block[]  @relation("Blocked")
 
   subscriptions Subscription[]
+  writerSubscriptions Subscription[] @relation("WriterSubscriptions")
+  submissions   Submission[]   @relation("SubmissionAuthor")
+  reviewedSubmissions Submission[] @relation("SubmissionReviewer")
   auditLogs     AuditLog[]
 
   @@index([createdAt])
@@ -220,6 +229,7 @@ model Post {
   history     ReadingHistory[]
   listItems   ListItem[]
   notifications Notification[]
+  submissions   Submission[]
 
   @@index([status, publishedAt])
   @@index([authorId, status])
@@ -273,6 +283,10 @@ model Publication {
   description String?
   avatarUrl   String?
   coverUrl    String?
+  category    String?
+  isPremium   Boolean  @default(false)
+  monthlyPriceCents Int?
+  yearlyPriceCents  Int?
   isSample    Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -283,6 +297,8 @@ model Publication {
   members PublicationMember[]
   posts   Post[]
   follows PublicationFollow[]
+  submissions Submission[]
+  subscriptions Subscription[]
 
   @@index([ownerId])
 }
@@ -544,7 +560,14 @@ model NewsletterSubscriber {
 model Subscription {
   id                   String             @id @default(cuid())
   userId               String
-  provider             String
+  provider             String             @default("preview")
+  targetType           String             @default("platform")
+  writerId             String?
+  publicationId        String?
+  tier                 String             @default("free")
+  interval             String             @default("monthly")
+  priceCents           Int                @default(0)
+  commissionPercent    Int                @default(25)
   providerCustomerId   String?
   providerSubscriptionId String?          @unique
   plan                 String             @default("member")
@@ -554,8 +577,38 @@ model Subscription {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  writer               User?              @relation("WriterSubscriptions", fields: [writerId], references: [id], onDelete: Cascade)
+  publication          Publication?       @relation(fields: [publicationId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
+  @@index([writerId, status])
+  @@index([publicationId, status])
+}
+
+model Submission {
+  id            String           @id @default(cuid())
+  postId        String
+  publicationId String
+  submittedById String
+  status        SubmissionStatus @default(PENDING)
+  note          String?
+  reviewedById  String?
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  post          Post             @relation(fields: [postId], references: [id], onDelete: Cascade)
+  publication   Publication      @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  submittedBy   User             @relation("SubmissionAuthor", fields: [submittedById], references: [id], onDelete: Cascade)
+  reviewedBy    User?            @relation("SubmissionReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@unique([postId, publicationId])
+  @@index([publicationId, status])
+  @@index([submittedById, status])
+}
+
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
 }
 
 model PaymentEvent {

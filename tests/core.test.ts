@@ -10,7 +10,12 @@ import {
   markNotificationsReadSchema,
   updatePostSchema,
   updateSettingsSchema,
+  createPublicationSchema,
+  subscriptionSchema,
+  reviewSubmissionSchema,
+  commissionSchema,
 } from "../src/lib/validation";
+import { samplePublications } from "../src/lib/sample-data";
 import { mapAuthor, mapPost, safeDbRead } from "../src/lib/db-content";
 import { resolveAppUrl } from "../src/lib/app-url";
 
@@ -520,4 +525,23 @@ test("pexelsLoader appends CDN resize params, passes other hosts through", () =>
     pexelsLoader({ src: "https://example.com/a.jpg", width: 320 }),
     "https://example.com/a.jpg",
   );
+});
+
+test("publication/subscription schemas reject smuggled fields", () => {
+  assert.ok(createPublicationSchema.safeParse({ name: "Signal" }).success);
+  assert.ok(!createPublicationSchema.safeParse({ name: "Signal", ownerId: "x" }).success);
+  assert.ok(subscriptionSchema.safeParse({ targetType: "writer", targetId: "maya-chen" }).success);
+  assert.ok(!subscriptionSchema.safeParse({ targetType: "writer", targetId: "maya-chen", priceCents: 1 }).success);
+  assert.ok(reviewSubmissionSchema.safeParse({ action: "approve" }).success);
+  assert.ok(!commissionSchema.safeParse({ commissionPercent: 95 }).success);
+});
+
+test("sample publications: covers, owners, premium pricing", () => {
+  const usernames = new Set(sampleAuthors.map((a) => a.username));
+  assert.ok(samplePublications.length >= 5);
+  for (const pub of samplePublications) {
+    assert.ok(pub.coverImageUrl.startsWith("https://images.pexels.com/"), pub.slug);
+    assert.ok(usernames.has(pub.ownerUsername), pub.slug);
+    if (pub.isPremium) assert.ok((pub.monthlyPriceCents ?? 0) > 0, pub.slug);
+  }
 });

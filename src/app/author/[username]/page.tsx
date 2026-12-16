@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import FollowButton from "@/components/FollowButton";
+import SubscribePanel from "@/components/SubscribePanel";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { authorByUsername, samplePosts } from "@/lib/sample-data";
 import { getDbAuthor } from "@/lib/db-content";
@@ -58,6 +59,7 @@ export default async function AuthorPage({
           )}
         </div>
       </div>
+      {fromDb?.isSelf ? null : <SubscribePanel targetType="writer" targetId={author.username} name={author.name} />}
 
       <nav className="tabs" aria-label="Author">
         <Link href={`/author/${username}`} className={tab === "stories" ? "active" : ""}>Stories</Link>
