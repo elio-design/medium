@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getDb } from "./db";
 import type { SampleAuthor, SamplePost } from "./sample-data";
@@ -55,6 +56,7 @@ function pick<T>(items: T[], seed: string): T {
 }
 
 type DbUser = {
+  id?: string;
   username: string | null;
   name: string | null;
   isSample: boolean;
@@ -65,6 +67,7 @@ type DbUser = {
 export function mapAuthor(user: DbUser): SampleAuthor {
   const username = user.username ?? "unknown";
   return {
+    id: user.id,
     username,
     name: user.name ?? username,
     bio: user.profile?.bio ?? "",
@@ -75,6 +78,7 @@ export function mapAuthor(user: DbUser): SampleAuthor {
 }
 
 const authorSelect = {
+  id: true,
   username: true,
   name: true,
   isSample: true,
@@ -196,9 +200,12 @@ async function getDbPostsImpl(options?: {
   if (!db) return null;
   // Mute/block filtering applies to discovery surfaces; an author's own
   // profile page still lists their stories.
+  // Viewer mute/block filtering is applied by callers from the cached
+  // exclusion list (see getDbPosts); the impl only filters when a
+  // viewerId is passed directly (search/topic internals).
   const excluded = options?.authorUsername
     ? []
-    : await excludedAuthorIds(db, options?.viewerId ?? options?.followingUserId);
+    : await excludedAuthorIds(db, options?.viewerId);
   const topicSlug = options?.topicSlug ?? (options?.topic ? slugify(options.topic) : undefined);
   const posts = await db.post.findMany({
     where: {
@@ -287,7 +294,7 @@ async function getDbAuthorImpl(
   if (!db) return null;
   const user = await db.user.findFirst({
     where: { username, deletedAt: null },
-    select: { id: true, ...authorSelect },
+    select: { ...authorSelect },
   });
   if (!user) return null;
   const isSelf = viewerId === user.id;
@@ -336,6 +343,7 @@ async function getDbAuthorImpl(
 // --- Topics & publications ---------------------------------------------------
 
 export type DbTopicSummary = {
+  id?: string;
   name: string;
   slug: string;
   description: string;
@@ -410,7 +418,7 @@ async function getDbTopicImpl(
   const authors = topAuthorIds.length
     ? await db.user.findMany({
         where: { id: { in: topAuthorIds.filter((id) => !excluded.has(id)) }, deletedAt: null },
-        select: { id: true, ...authorSelect },
+        select: { ...authorSelect },
       })
     : [];
   const followedIds = viewerId && authors.length
@@ -425,6 +433,7 @@ async function getDbTopicImpl(
     : new Set<string>();
   return {
     topic: {
+      id: topic.id,
       name: topic.name,
       slug: topic.slug,
       description: topic.description ?? "",
@@ -448,6 +457,7 @@ async function getDbTopicImpl(
 }
 
 export type DbPublicationSummary = {
+  id?: string;
   name: string;
   slug: string;
   description: string;
@@ -473,7 +483,7 @@ async function getDbPublicationImpl(
       members: {
         take: 50,
         orderBy: { createdAt: "asc" },
-        include: { user: { select: { id: true, deletedAt: true, ...authorSelect } } },
+        include: { user: { select: { deletedAt: true, ...authorSelect } } },
       },
     },
   });
@@ -507,6 +517,7 @@ async function getDbPublicationImpl(
     : new Set<string>();
   return {
     publication: {
+      id: publication.id,
       name: publication.name,
       slug: publication.slug,
       description: publication.description ?? "",
@@ -539,7 +550,7 @@ async function searchDbImpl(
   const db = getDb();
   if (!db) return null;
   const contains = { contains: q, mode: "insensitive" as const };
-  const excluded = await excludedAuthorIds(db, viewerId);
+  const excluded = viewerId ? await getCachedExcluded(viewerId) : [];
   const [storyRows, peopleRows, publicationRows, topicRows] = await Promise.all([
     db.post.findMany({
       where: {
@@ -588,7 +599,7 @@ async function searchDbImpl(
       },
       take: 20,
       orderBy: { followers: { _count: "desc" } },
-      select: { id: true, ...authorSelect },
+      select: { ...authorSelect },
     }),
     db.publication.findMany({
       where: q ? { OR: [{ name: contains }, { description: contains }] } : {},
@@ -829,7 +840,23 @@ export async function getDbSettings(userId: string): Promise<DbSettings | null> 
   if (!db) return null;
   const user = await db.user.findFirst({
     where: { id: userId, deletedAt: null },
-    include: { profile: true, settings: true },
+    select: {
+      name: true,
+      username: true,
+      email: true,
+      profile: {
+        select: { bio: true, location: true, website: true, newsletterEnabled: true },
+      },
+      settings: {
+        select: {
+          emailNotifications: true,
+          digestFrequency: true,
+          theme: true,
+          defaultLicense: true,
+          profileDiscoverable: true,
+        },
+      },
+    },
   });
   if (!user) return null;
   return {
@@ -872,9 +899,9 @@ async function getDbRightRailImpl(viewerId?: string): Promise<{
       ...(viewerId ? { id: { not: viewerId } } : {}),
       ...(excluded.length ? { id: { notIn: excluded } } : {}),
     },
-    take: 3,
+    take: 6,
     orderBy: { followers: { _count: "desc" } },
-    select: { id: true, ...authorSelect },
+    select: { ...authorSelect },
   });
   const followedIds = viewerId && authorRows.length
     ? new Set(
@@ -905,20 +932,31 @@ async function getDbHeaderStateImpl(userId: string): Promise<number> {
 
 /**
  * Public, non-personalized reads are cached for 60s. Every page is
- * force-dynamic and the database may be a region away from the function,
- * so an uncached landing page pays several cross-region round-trips on
- * every visit. Only reads with no viewer are cached: mute/block filtering
- * and the following feed stay per-request, article bodies and all
- * account-scoped reads are never cached, and mutations that change what
- * cards show invalidate the tag immediately (see invalidatePublicContent).
- * A database error throws inside the cached function, so a transient
- * failure is never cached as "no content".
+ * force-dynamic (the header/banner are per-viewer) and the database may
+ * be a region away from the function, so uncached reads pay several
+ * cross-region round-trips on every visit — measured warm homepage
+ * 2.6-3s, /home ~5s, health 0.7-0.9s on 2026-12-15/16.
+ *
+ * Strategy: cache the public core of each surface (landing/feed cards,
+ * topics, article + more-from-author, author/topic/publication pages,
+ * right rail) and overlay viewer-specific state (following flags,
+ * mute/block filtering, self/private lists) with at most one or two
+ * small indexed queries per page. The following feed, search, library,
+ * notifications, and settings stay per-request. Mutations that change
+ * what public surfaces show invalidate the tag immediately (see
+ * invalidatePublicContent callers: publish/edit/delete/clap/comment/
+ * moderation/follow/settings). A database error throws inside the
+ * cached function, so a transient failure is never cached as empty.
+ * Cached objects are shared across requests: callers must not mutate
+ * them (sort copies, as home/right-rail already do).
  */
 export const PUBLIC_CONTENT_TAG = "inkwell-public-content";
 
 export function invalidatePublicContent(): void {
   revalidateTag(PUBLIC_CONTENT_TAG);
 }
+
+const PUBLIC_CACHE = { revalidate: 60, tags: [PUBLIC_CONTENT_TAG] };
 
 type PublicPostsOptions = Omit<
   NonNullable<Parameters<typeof getDbPostsImpl>[0]>,
@@ -928,31 +966,244 @@ type PublicPostsOptions = Omit<
 const getCachedPublicPosts = unstable_cache(
   async (options: PublicPostsOptions) => getDbPostsImpl(options),
   ["inkwell-public-posts"],
-  { revalidate: 60, tags: [PUBLIC_CONTENT_TAG] },
+  PUBLIC_CACHE,
 );
 
 const getCachedTopics = unstable_cache(
   async (limit: number) => getDbTopicsImpl(limit),
   ["inkwell-public-topics"],
-  { revalidate: 60, tags: [PUBLIC_CONTENT_TAG] },
+  PUBLIC_CACHE,
 );
 
-export const getDbPosts = (
+const getCachedPostBySlug = unstable_cache(
+  async (slug: string) => getDbPostBySlugImpl(slug),
+  ["inkwell-public-post"],
+  PUBLIC_CACHE,
+);
+
+const getCachedAuthor = unstable_cache(
+  async (username: string) => getDbAuthorImpl(username),
+  ["inkwell-public-author"],
+  PUBLIC_CACHE,
+);
+
+const getCachedTopic = unstable_cache(
+  async (slug: string) => getDbTopicImpl(slug),
+  ["inkwell-public-topic"],
+  PUBLIC_CACHE,
+);
+
+const getCachedPublication = unstable_cache(
+  async (slug: string) => getDbPublicationImpl(slug),
+  ["inkwell-public-publication"],
+  PUBLIC_CACHE,
+);
+
+const getCachedRightRail = unstable_cache(
+  async () => getDbRightRailImpl(),
+  ["inkwell-public-right-rail"],
+  PUBLIC_CACHE,
+);
+
+/**
+ * Mute/block lists change rarely and have no mutation API yet; caching
+ * per viewer for 60s removes two round-trips from every feed/search/
+ * topic/rail render. React cache() also dedupes within one request.
+ */
+const getCachedExcluded = unstable_cache(
+  async (viewerId: string) => {
+    const db = getDb();
+    if (!db) return [] as string[];
+    return excludedAuthorIds(db, viewerId);
+  },
+  ["inkwell-excluded-authors"],
+  { revalidate: 60 },
+);
+
+const excludedForViewer = cache(
+  async (viewerId?: string): Promise<Set<string>> =>
+    new Set(viewerId ? await getCachedExcluded(viewerId) : []),
+);
+
+async function followedUserIds(
+  viewerId: string,
+  ids: (string | undefined)[],
+): Promise<Set<string>> {
+  const db = getDb();
+  const wanted = ids.filter((id): id is string => Boolean(id));
+  if (!db || wanted.length === 0) return new Set();
+  const rows = await db.userFollow.findMany({
+    where: { followerId: viewerId, followingId: { in: wanted } },
+    select: { followingId: true },
+  });
+  return new Set(rows.map((r) => r.followingId));
+}
+
+export const getDbPosts = async (
   options?: Parameters<typeof getDbPostsImpl>[0],
-): ReturnType<typeof getDbPostsImpl> =>
-  options?.viewerId || options?.followingUserId
-    ? safeDbRead(() => getDbPostsImpl(options))
-    : safeDbRead(() => getCachedPublicPosts(options ?? {}));
-export const getDbPostBySlug = (...args: Parameters<typeof getDbPostBySlugImpl>): ReturnType<typeof getDbPostBySlugImpl> =>
-  safeDbRead(() => getDbPostBySlugImpl(...args));
-export const getDbAuthor = (...args: Parameters<typeof getDbAuthorImpl>): ReturnType<typeof getDbAuthorImpl> =>
-  safeDbRead(() => getDbAuthorImpl(...args));
+): ReturnType<typeof getDbPostsImpl> => {
+  if (options?.followingUserId) {
+    // Personalized feed: per-request, but exclusion list is cached.
+    return safeDbRead(async () => {
+      const db = getDb();
+      if (!db) return null;
+      const excluded = await excludedForViewer(options.followingUserId);
+      const posts = await getDbPostsImpl({
+        ...options,
+        viewerId: undefined,
+      });
+      return posts?.filter((p) => !p.author?.id || !excluded.has(p.author.id)) ?? null;
+    });
+  }
+  const { viewerId, ...publicOptions } = options ?? {};
+  const posts = await safeDbRead(() => getCachedPublicPosts(publicOptions));
+  if (!posts || !viewerId || options?.authorUsername) return posts;
+  const excluded = await excludedForViewer(viewerId);
+  if (excluded.size === 0) return posts;
+  return posts.filter((p) => !p.author?.id || !excluded.has(p.author.id));
+};
+
+/** React cache(): generateMetadata + page share one lookup per request. */
+export const getDbPostBySlug = cache(
+  async (slug: string): ReturnType<typeof getDbPostBySlugImpl> =>
+    safeDbRead(() => getCachedPostBySlug(slug)),
+);
+
+export const getDbAuthor = cache(
+  async (
+    username: string,
+    viewerId?: string,
+  ): ReturnType<typeof getDbAuthorImpl> => {
+    const base = await safeDbRead(() => getCachedAuthor(username));
+    if (!base || !viewerId) return base;
+    const isSelf = base.author.id === viewerId;
+    if (isSelf) {
+      // Own profile also shows private lists: one uncached query.
+      const db = getDb();
+      if (!db) return { ...base, isSelf: true };
+      const lists = await safeDbRead(async () => {
+        const rows = await db.readingList.findMany({
+          where: { ownerId: viewerId },
+          orderBy: { updatedAt: "desc" },
+          take: 50,
+          include: {
+            _count: { select: { items: true } },
+            items: {
+              take: 20,
+              orderBy: { position: "asc" },
+              include: { post: { select: postCardSelect } },
+            },
+          },
+        });
+        return rows.map((list) => ({
+          id: list.id,
+          name: list.name,
+          description: list.description ?? "",
+          isPrivate: list.isPrivate,
+          count: list._count.items,
+          posts: list.items
+            .filter((item) => item.post.status === "PUBLISHED" && !item.post.deletedAt)
+            .map((item) => mapPost(item.post)),
+        }));
+      });
+      return { ...base, isSelf: true, following: false, lists: lists ?? base.lists };
+    }
+    const followed = await safeDbRead(() =>
+      followedUserIds(viewerId, [base.author.id]),
+    );
+    return {
+      ...base,
+      isSelf: false,
+      following: Boolean(base.author.id && followed?.has(base.author.id)),
+    };
+  },
+);
+
 export const getDbTopics = (limit = 20): ReturnType<typeof getDbTopicsImpl> =>
   safeDbRead(() => getCachedTopics(limit));
-export const getDbTopic = (...args: Parameters<typeof getDbTopicImpl>): ReturnType<typeof getDbTopicImpl> =>
-  safeDbRead(() => getDbTopicImpl(...args));
-export const getDbPublication = (...args: Parameters<typeof getDbPublicationImpl>): ReturnType<typeof getDbPublicationImpl> =>
-  safeDbRead(() => getDbPublicationImpl(...args));
+
+export const getDbTopic = cache(
+  async (
+    slug: string,
+    viewerId?: string,
+  ): ReturnType<typeof getDbTopicImpl> => {
+    const base = await safeDbRead(() => getCachedTopic(slug));
+    if (!base || !viewerId) return base;
+    const db = getDb();
+    const [excluded, followed, topicFollowing] = await Promise.all([
+      excludedForViewer(viewerId),
+      safeDbRead(() =>
+        followedUserIds(viewerId, base.topAuthors.map((a) => a.id)),
+      ),
+      db && base.topic.id
+        ? safeDbRead(() =>
+            db.topicFollow
+              .findUnique({
+                where: { userId_topicId: { userId: viewerId, topicId: base.topic.id! } },
+                select: { userId: true },
+              })
+              .then(Boolean),
+          )
+        : Promise.resolve(false),
+    ]);
+    return {
+      ...base,
+      topic: { ...base.topic, following: Boolean(topicFollowing) },
+      posts:
+        excluded.size === 0
+          ? base.posts
+          : base.posts.filter((p) => !p.author?.id || !excluded.has(p.author.id)),
+      topAuthors: base.topAuthors
+        .filter((a) => !a.id || !excluded.has(a.id))
+        .map((a) => ({ ...a, following: Boolean(a.id && followed?.has(a.id)) })),
+    };
+  },
+);
+
+export const getDbPublication = cache(
+  async (
+    slug: string,
+    viewerId?: string,
+  ): ReturnType<typeof getDbPublicationImpl> => {
+    const base = await safeDbRead(() => getCachedPublication(slug));
+    if (!base || !viewerId) return base;
+    const db = getDb();
+    const [excluded, followed, pubFollowing] = await Promise.all([
+      excludedForViewer(viewerId),
+      safeDbRead(() =>
+        followedUserIds(viewerId, base.members.map((m) => m.id)),
+      ),
+      db && base.publication.id
+        ? safeDbRead(() =>
+            db.publicationFollow
+              .findUnique({
+                where: {
+                  userId_publicationId: {
+                    userId: viewerId,
+                    publicationId: base.publication.id!,
+                  },
+                },
+                select: { userId: true },
+              })
+              .then(Boolean),
+          )
+        : Promise.resolve(false),
+    ]);
+    return {
+      ...base,
+      publication: { ...base.publication, following: Boolean(pubFollowing) },
+      posts:
+        excluded.size === 0
+          ? base.posts
+          : base.posts.filter((p) => !p.author?.id || !excluded.has(p.author.id)),
+      members: base.members.map((m) => ({
+        ...m,
+        following: Boolean(m.id && followed?.has(m.id)),
+      })),
+    };
+  },
+);
+
 export const searchDb = (...args: Parameters<typeof searchDbImpl>): ReturnType<typeof searchDbImpl> =>
   safeDbRead(() => searchDbImpl(...args));
 export const getDbLibrary = (...args: Parameters<typeof getDbLibraryImpl>): ReturnType<typeof getDbLibraryImpl> =>
@@ -961,19 +1212,63 @@ export const getDbNotifications = (...args: Parameters<typeof getDbNotifications
   safeDbRead(() => getDbNotificationsImpl(...args));
 export const getDbUnreadCount = (...args: Parameters<typeof getDbUnreadCountImpl>): ReturnType<typeof getDbUnreadCountImpl> =>
   safeDbRead(() => getDbUnreadCountImpl(...args));
-export const getDbRightRail = (...args: Parameters<typeof getDbRightRailImpl>): ReturnType<typeof getDbRightRailImpl> =>
-  safeDbRead(() => getDbRightRailImpl(...args));
-export const getDbHeaderState = async (
-  ...args: Parameters<typeof getDbHeaderStateImpl>
-): Promise<number> => (await safeDbRead(() => getDbHeaderStateImpl(...args))) ?? 0;
 
-/** Stored theme only — layout must not load full profile/settings rows. */
-export async function getDbTheme(userId: string): Promise<string | null> {
-  const db = getDb();
-  if (!db) return null;
-  const row = await db.userSettings.findUnique({
-    where: { userId },
-    select: { theme: true },
-  });
-  return row?.theme ?? null;
-}
+export const getDbRightRail = async (
+  viewerId?: string,
+): ReturnType<typeof getDbRightRailImpl> => {
+  const base = await safeDbRead(() => getCachedRightRail());
+  if (!base) return base;
+  if (!viewerId) {
+    return { ...base, authors: base.authors.slice(0, 3) };
+  }
+  const [excluded, followed] = await Promise.all([
+    excludedForViewer(viewerId),
+    safeDbRead(() =>
+      followedUserIds(viewerId, base.authors.map((a) => a.id)),
+    ),
+  ]);
+  return {
+    staffPicks:
+      excluded.size === 0
+        ? base.staffPicks
+        : base.staffPicks.filter(
+            (p) => !p.author?.id || !excluded.has(p.author.id),
+          ),
+    topics: base.topics,
+    authors: base.authors
+      .filter((a) => a.id !== viewerId && (!a.id || !excluded.has(a.id)))
+      .slice(0, 3)
+      .map((a) => ({ ...a, following: Boolean(a.id && followed?.has(a.id)) })),
+  };
+};
+
+/**
+ * Header badge: cached 15s per user. The badge is a hint, not state;
+ * opening the drawer/page reads fresh counts. Saves one round-trip on
+ * every page render for signed-in/guest browsing.
+ */
+const getCachedHeaderState = unstable_cache(
+  async (userId: string) => getDbHeaderStateImpl(userId),
+  ["inkwell-header-unread"],
+  { revalidate: 15 },
+);
+
+export const getDbHeaderState = async (userId: string): Promise<number> =>
+  (await safeDbRead(() => getCachedHeaderState(userId))) ?? 0;
+
+/**
+ * Stored theme only — layout must not load full profile/settings rows.
+ * React cache(): generateViewport and the layout resolve theme in the
+ * same request and previously queried twice.
+ */
+export const getDbTheme = cache(
+  async (userId: string): Promise<string | null> => {
+    const db = getDb();
+    if (!db) return null;
+    const row = await db.userSettings.findUnique({
+      where: { userId },
+      select: { theme: true },
+    });
+    return row?.theme ?? null;
+  },
+);

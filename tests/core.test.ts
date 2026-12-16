@@ -470,3 +470,19 @@ test("guest session token and cookie naming match Auth.js", () => {
   const expiry = guestSessionExpiry(new Date("2026-12-14T00:00:00Z"));
   assert.equal(expiry.toISOString(), "2027-01-13T00:00:00.000Z");
 });
+
+import { pooledDatabaseUrl } from "../src/lib/db";
+
+test("pooledDatabaseUrl adds PgBouncer params only for pooler hosts", () => {
+  const pooled = pooledDatabaseUrl(
+    "postgresql://u:p@ep-x-pooler.us-east-1.aws.neon.tech/db?sslmode=require",
+  );
+  assert.ok(pooled.includes("pgbouncer=true"));
+  assert.ok(pooled.includes("connection_limit=1"));
+  const direct = "postgresql://u:p@ep-x.us-east-1.aws.neon.tech/db?sslmode=require";
+  assert.equal(pooledDatabaseUrl(direct), direct);
+  const preset =
+    "postgresql://u:p@ep-x-pooler.us-east-1.aws.neon.tech/db?connection_limit=5";
+  assert.ok(pooledDatabaseUrl(preset).includes("connection_limit=5"));
+  assert.equal(pooledDatabaseUrl("not a url"), "not a url");
+});

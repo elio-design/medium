@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { cache } from "react";
 import { cookies } from "next/headers";
 import "./globals.css";
 import Header from "@/components/Header";
@@ -51,7 +52,7 @@ export async function generateViewport(): Promise<Viewport> {
  * (see src/lib/theme.ts). No inline script, so the nonce CSP is
  * unchanged and there is no flash of the wrong theme.
  */
-async function resolveThemePreference(): Promise<ThemePreference> {
+const resolveThemePreference = cache(async (): Promise<ThemePreference> => {
   const cookieValue = (await cookies()).get(THEME_COOKIE)?.value;
   if (cookieValue) return parseThemePreference(cookieValue);
   if (getDb()) {
@@ -62,7 +63,7 @@ async function resolveThemePreference(): Promise<ThemePreference> {
     }
   }
   return "corporate";
-}
+});
 
 export default async function RootLayout({
   children,

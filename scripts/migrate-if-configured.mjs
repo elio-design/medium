@@ -1,5 +1,9 @@
 import { spawnSync } from "node:child_process";
 
+function sleepSync(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
 // Run Prisma migrations during deployment builds when a database is
 // configured. Migrations need a direct (unpooled) connection, so prefer
 // DATABASE_URL_UNPOOLED / POSTGRES_URL_NON_POOLING over the pooled
@@ -27,12 +31,26 @@ if (!directUrl) {
 const env = { ...process.env, DATABASE_URL: directUrl };
 
 console.log("[migrate] Applying Prisma migrations (direct connection)...");
-const migrate = spawnSync("npx", ["prisma", "migrate", "deploy"], {
-  stdio: "inherit",
-  env,
-});
+// Neon free-tier compute sleeps when idle; the first connection while it
+// wakes can fail with P1001 (observed 2026-12-15: build aborted). Retry
+// with backoff — migrate deploy is idempotent, so re-running is safe.
+let migrate;
+for (let attempt = 1; attempt <= 5; attempt++) {
+  migrate = spawnSync("npx", ["prisma", "migrate", "deploy"], {
+    stdio: "inherit",
+    env,
+  });
+  if (migrate.status === 0) break;
+  if (attempt < 5) {
+    const waitMs = attempt * 5000;
+    console.error(
+      `[migrate] Attempt ${attempt} failed; retrying in ${waitMs / 1000}s (database may be waking)...`,
+    );
+    sleepSync(waitMs);
+  }
+}
 if (migrate.status !== 0) {
-  console.error("[migrate] Migration failed; aborting build.");
+  console.error("[migrate] Migration failed after 5 attempts; aborting build.");
   process.exit(migrate.status ?? 1);
 }
 console.log("[migrate] Migrations applied.");

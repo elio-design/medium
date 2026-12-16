@@ -5,6 +5,8 @@
  */
 
 export type SampleAuthor = {
+  /** Database user id when mapped from a real row (viewer filtering). */
+  id?: string;
   username: string;
   name: string;
   bio: string;

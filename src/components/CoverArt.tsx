@@ -73,13 +73,15 @@ export default function CoverArt({
           <stop offset="0%" stopColor={scene.sun} stopOpacity=".85" />
           <stop offset="100%" stopColor={scene.sun} stopOpacity="0" />
         </radialGradient>
-        <filter id={`${id}-grain`}>
-          <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" />
-          <feColorMatrix type="saturate" values="0" />
-          <feComponentTransfer>
-            <feFuncA type="linear" slope=".07" />
-          </feComponentTransfer>
-        </filter>
+        {large ? (
+          <filter id={`${id}-grain`}>
+            <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" stitchTiles="stitch" />
+            <feColorMatrix type="saturate" values="0" />
+            <feComponentTransfer>
+              <feFuncA type="linear" slope=".07" />
+            </feComponentTransfer>
+          </filter>
+        ) : null}
       </defs>
 
       <rect width="320" height="214" fill={`url(#${id}-sky)`} />
@@ -123,7 +125,7 @@ export default function CoverArt({
         </>
       )}
 
-      <rect width="320" height="214" filter={`url(#${id}-grain)`} />
+      {large ? <rect width="320" height="214" filter={`url(#${id}-grain)`} /> : null}
       <rect width="320" height="214" fill="none" stroke="rgba(0,0,0,.08)" />
     </svg>
   );

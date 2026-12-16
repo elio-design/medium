@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { databaseNotConfigured, jsonError, readJson, validationError, rateLimited } from "@/lib/api";
 import { getDb } from "@/lib/db";
+import { invalidatePublicContent } from "@/lib/db-content";
 import { getDbSettings } from "@/lib/db-content";
 import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { updateSettingsSchema } from "@/lib/validation";
@@ -92,5 +93,6 @@ export async function PATCH(request: Request) {
   ]);
 
   const settings = await getDbSettings(user.id);
+  invalidatePublicContent();
   return NextResponse.json({ settings });
 }

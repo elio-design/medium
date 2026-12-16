@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth-guard";
 import { databaseNotConfigured, jsonError, rateLimited, readJson, validationError } from "@/lib/api";
 import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { getDb } from "@/lib/db";
+import { invalidatePublicContent } from "@/lib/db-content";
 import { followSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -92,6 +93,7 @@ async function handle(request: Request, follow: boolean) {
     }
   }
 
+  invalidatePublicContent();
   return NextResponse.json({ following: follow });
 }
 
