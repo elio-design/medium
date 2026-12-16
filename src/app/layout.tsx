@@ -7,6 +7,7 @@ import GuestBanner from "@/components/GuestBanner";
 import Footer from "@/components/Footer";
 import BottomNav from "@/components/BottomNav";
 import NavigationProgress from "@/components/NavigationProgress";
+import HeaderScrollShadow from "@/components/HeaderScrollShadow";
 import { appUrl } from "@/lib/app-url";
 import { getCurrentUser } from "@/lib/auth-guard";
 import { getDb } from "@/lib/db";
@@ -87,6 +88,7 @@ export default async function RootLayout({
           Skip to content
         </a>
         <Header />
+        <HeaderScrollShadow />
         <GuestBanner />
         <main id="main">{children}</main>
         <Footer />

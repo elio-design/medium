@@ -53,9 +53,9 @@ const nextConfig: NextConfig = {
     imageSizes: [96, 128, 160, 256, 384],
   },
   experimental: {
-    // Fluid page transitions (transform/opacity only, see globals.css;
-    // disabled under prefers-reduced-motion).
-    viewTransition: true,
+    // Page-enter motion is the template.tsx fade-rise (globals.css
+    // `.page-transition`): the experimental View Transitions cross-fade
+    // was too subtle to perceive and compounded with it, so it is off.
     // Client router cache: revisiting a page (back/forward, repeat
     // clicks) within 30s renders instantly from cache instead of
     // re-running server queries. Server data itself is already

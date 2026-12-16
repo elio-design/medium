@@ -1579,3 +1579,166 @@ body, .site-header, .site-footer, .report-card, .paywall,
   ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
   .cover-photo { animation: none; }
 }
+
+/* ============================================================
+   Fluid smoothness (boss 2026-12-16: fast now, but no
+   transition/animation — wants clearly perceptible fluid
+   motion). This layer supersedes the earlier "stillness"
+   rules. Everything transform/opacity (compositor-only,
+   60fps, no layout/paint per frame); one easing everywhere;
+   prefers-reduced-motion turns all of it off.
+   ============================================================ */
+:root { --ease-fluid: cubic-bezier(.22, 1, .36, 1); }
+
+/* --- Page enter: fade + 12px rise, 320ms, every route change.
+   template.tsx keys this wrapper on pathname so it replays. --- */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.page-transition {
+  animation: page-enter .32s var(--ease-fluid) both;
+}
+
+/* --- Staggered first paint: feed cards, trending, rail items,
+   hero copy fade-rise once, 45ms apart (first 8; rest instant
+   so long feeds never feel held back). --- */
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.story-card, .trending-item, .rail-pick-block, .rail-author,
+.hero-copy > *, .landing-section .chip-row .chip {
+  animation: rise-in .5s var(--ease-fluid) both;
+}
+.story-card:nth-of-type(2), .trending-item:nth-child(2),
+.rail-pick-block:nth-of-type(2), .rail-author:nth-of-type(2),
+.hero-copy > :nth-child(2) { animation-delay: .045s; }
+.story-card:nth-of-type(3), .trending-item:nth-child(3),
+.rail-pick-block:nth-of-type(3), .rail-author:nth-of-type(3),
+.hero-copy > :nth-child(3) { animation-delay: .09s; }
+.story-card:nth-of-type(4), .trending-item:nth-child(4),
+.rail-pick-block:nth-of-type(4), .rail-author:nth-of-type(4),
+.hero-copy > :nth-child(4) { animation-delay: .135s; }
+.story-card:nth-of-type(5), .trending-item:nth-child(5),
+.rail-pick-block:nth-of-type(5), .rail-author:nth-of-type(5) { animation-delay: .18s; }
+.story-card:nth-of-type(6), .trending-item:nth-child(6),
+.rail-pick-block:nth-of-type(6), .rail-author:nth-of-type(6) { animation-delay: .225s; }
+.story-card:nth-of-type(7), .rail-pick-block:nth-of-type(7) { animation-delay: .27s; }
+.story-card:nth-of-type(8) { animation-delay: .315s; }
+.story-card:nth-of-type(n+9), .trending-item:nth-child(n+7) { animation: none; }
+
+/* Article surfaces rise gently as one composition. */
+.article > h1, .article > .article-subtitle,
+.article > .article-author-row, .article > .action-bar {
+  animation: rise-in .45s var(--ease-fluid) both;
+}
+.article > .article-subtitle { animation-delay: .05s; }
+.article > .article-author-row { animation-delay: .1s; }
+.article > .action-bar { animation-delay: .15s; }
+
+/* --- Hover: perceptible, premium, no clutter. --- */
+.story-title-link h2 { transition: color .2s var(--ease-fluid); }
+.story-card:hover .story-title-link h2 { color: var(--primary); }
+.story-cover {
+  overflow: hidden;
+  transition: transform .3s var(--ease-fluid), box-shadow .3s var(--ease-fluid);
+}
+.story-card:hover .story-cover {
+  transform: scale(1.03);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+.cover-photo {
+  animation: cover-fade-in .45s ease-out both;
+  transition: transform .35s var(--ease-fluid);
+}
+.story-card:hover .cover-photo { transform: scale(1.05); }
+.article-cover .cover-photo { transition: none; }
+
+.btn, .chip, .meta-topic, .theme-option, .compose-fab {
+  transition: transform .18s var(--ease-fluid),
+    background-color .18s var(--ease-fluid),
+    color .18s var(--ease-fluid),
+    border-color .18s var(--ease-fluid),
+    box-shadow .18s var(--ease-fluid), opacity .18s var(--ease-fluid);
+}
+.btn:hover, .chip:hover, .meta-topic:hover, .theme-option:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, .10);
+}
+.btn:active, .chip:active { transform: translateY(0) scale(.98); }
+.rail-pick a, .trending-title { transition: color .2s var(--ease-fluid); }
+.rail-pick a:hover, .trending-title:hover { color: var(--primary); text-decoration: none; }
+.avatar { transition: transform .2s var(--ease-fluid); }
+.story-byline a:hover .avatar, .rail-author:hover .avatar { transform: scale(1.08); }
+
+/* --- Header: soft shadow fades in once scrolled
+   (HeaderScrollShadow toggles .is-scrolled). --- */
+.site-header {
+  transition: box-shadow .25s var(--ease-fluid),
+    border-color .25s var(--ease-fluid);
+}
+.site-header.is-scrolled {
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .07);
+  border-bottom-color: transparent;
+}
+
+/* --- Tabs: underline slides/grows instead of snapping. --- */
+.feed-tabs a, .tabs a {
+  position: relative; border-bottom-color: transparent;
+  transition: color .2s var(--ease-fluid);
+}
+.feed-tabs a::after, .tabs a::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px;
+  height: 2px; background: var(--ink); border-radius: 2px;
+  transform: scaleX(0); transform-origin: left center;
+  transition: transform .28s var(--ease-fluid);
+}
+.feed-tabs a:hover::after, .tabs a:hover::after { transform: scaleX(.45); }
+.feed-tabs a.active::after, .tabs a.active::after { transform: scaleX(1); }
+.feed-tabs a.active, .tabs a.active { border-bottom-color: transparent; }
+
+/* --- Menus, drawer, dialogs: scale-fade / slide with the
+   same easing, long enough to feel, short enough to be fast. --- */
+@keyframes menu-in {
+  from { opacity: 0; transform: translateY(-6px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.account-dropdown {
+  transform-origin: top right;
+  animation: menu-in .2s var(--ease-fluid) both;
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(14px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.signin-card, .paywall, .publish-panel {
+  animation: dialog-in .32s var(--ease-fluid) both;
+}
+.notif-backdrop { animation: notif-fade-in .25s ease-out both; }
+.notif-drawer { animation: notif-slide-in .34s var(--ease-fluid) both; }
+.bottom-nav-item { transition: color .2s var(--ease-fluid), transform .2s var(--ease-fluid); }
+.bottom-nav-item:active { transform: scale(.92); }
+.compose-fab:hover { transform: translateY(-2px) scale(1.04); }
+.compose-fab:active { transform: scale(.95); }
+
+/* Skeleton shimmer stays opacity-only; rows fade in. */
+.skeleton-row, .notif-skeleton-row { animation: rise-in .4s var(--ease-fluid) both; }
+
+/* --- Reduced motion: everything above off. --- */
+@media (prefers-reduced-motion: reduce) {
+  .page-transition, .story-card, .trending-item, .rail-pick-block,
+  .rail-author, .hero-copy > *, .landing-section .chip-row .chip,
+  .article > h1, .article > .article-subtitle,
+  .article > .article-author-row, .article > .action-bar,
+  .account-dropdown, .signin-card, .paywall, .publish-panel,
+  .notif-backdrop, .notif-drawer, .cover-photo,
+  .skeleton-row, .notif-skeleton-row { animation: none; }
+  .story-cover, .cover-photo, .btn, .chip, .meta-topic,
+  .theme-option, .compose-fab, .site-header,
+  .feed-tabs a::after, .tabs a::after, .bottom-nav-item,
+  .story-title-link h2, .avatar { transition: none; }
+  .story-card:hover .story-cover, .story-card:hover .cover-photo,
+  .btn:hover, .chip:hover, .meta-topic:hover, .theme-option:hover,
+  .compose-fab:hover { transform: none; }
+}
