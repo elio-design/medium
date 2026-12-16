@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { getModerationQueue, isAdminRole, performModerationAction } from "@/lib/moderation";
 import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { moderationActionSchema, moderationQuerySchema } from "@/lib/validation";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -67,6 +68,7 @@ export async function POST(request: Request) {
     parsed.data.action,
   );
   if (!result.ok) return jsonError(result.status, result.code, result.message);
+  invalidatePublicContent();
   return NextResponse.json({
     report: { id: result.reportId, status: result.status },
     changed: result.changed,

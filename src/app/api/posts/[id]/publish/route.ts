@@ -4,6 +4,7 @@ import { databaseNotConfigured, jsonError, rateLimited } from "@/lib/api";
 import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { getDb } from "@/lib/db";
 import { resolvePost } from "@/lib/post-lookup";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -37,5 +38,6 @@ export async function POST(
       publishedAt: existing.publishedAt ?? new Date(),
     },
   });
+  invalidatePublicContent();
   return NextResponse.json({ post: { id: post.id, slug: post.slug, status: post.status } });
 }

@@ -8,6 +8,7 @@ import { resolvePost } from "@/lib/post-lookup";
 import { postBySlug } from "@/lib/sample-data";
 import { excerptForPost, previewText, readingMinutes } from "@/lib/utils";
 import { updatePostSchema } from "@/lib/validation";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -132,6 +133,7 @@ export async function PATCH(request: Request, { params }: Context) {
         : {}),
     },
   });
+  invalidatePublicContent();
   return NextResponse.json({
     post: { id: post.id, slug: post.slug, status: post.status },
   });
@@ -159,5 +161,6 @@ export async function DELETE(request: Request, { params }: Context) {
     where: { id: existing.id },
     data: { deletedAt: new Date(), status: "ARCHIVED" },
   });
+  invalidatePublicContent();
   return NextResponse.json({ ok: true });
 }

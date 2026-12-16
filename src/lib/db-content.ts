@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { getDb } from "./db";
 import type { SampleAuthor, SamplePost } from "./sample-data";
 import { slugify } from "./utils";
@@ -902,14 +903,52 @@ async function getDbHeaderStateImpl(userId: string): Promise<number> {
   return db.notification.count({ where: { recipientId: userId, readAt: null } });
 }
 
-export const getDbPosts = (...args: Parameters<typeof getDbPostsImpl>): ReturnType<typeof getDbPostsImpl> =>
-  safeDbRead(() => getDbPostsImpl(...args));
+/**
+ * Public, non-personalized reads are cached for 60s. Every page is
+ * force-dynamic and the database may be a region away from the function,
+ * so an uncached landing page pays several cross-region round-trips on
+ * every visit. Only reads with no viewer are cached: mute/block filtering
+ * and the following feed stay per-request, article bodies and all
+ * account-scoped reads are never cached, and mutations that change what
+ * cards show invalidate the tag immediately (see invalidatePublicContent).
+ * A database error throws inside the cached function, so a transient
+ * failure is never cached as "no content".
+ */
+export const PUBLIC_CONTENT_TAG = "inkwell-public-content";
+
+export function invalidatePublicContent(): void {
+  revalidateTag(PUBLIC_CONTENT_TAG);
+}
+
+type PublicPostsOptions = Omit<
+  NonNullable<Parameters<typeof getDbPostsImpl>[0]>,
+  "viewerId" | "followingUserId"
+>;
+
+const getCachedPublicPosts = unstable_cache(
+  async (options: PublicPostsOptions) => getDbPostsImpl(options),
+  ["inkwell-public-posts"],
+  { revalidate: 60, tags: [PUBLIC_CONTENT_TAG] },
+);
+
+const getCachedTopics = unstable_cache(
+  async (limit: number) => getDbTopicsImpl(limit),
+  ["inkwell-public-topics"],
+  { revalidate: 60, tags: [PUBLIC_CONTENT_TAG] },
+);
+
+export const getDbPosts = (
+  options?: Parameters<typeof getDbPostsImpl>[0],
+): ReturnType<typeof getDbPostsImpl> =>
+  options?.viewerId || options?.followingUserId
+    ? safeDbRead(() => getDbPostsImpl(options))
+    : safeDbRead(() => getCachedPublicPosts(options ?? {}));
 export const getDbPostBySlug = (...args: Parameters<typeof getDbPostBySlugImpl>): ReturnType<typeof getDbPostBySlugImpl> =>
   safeDbRead(() => getDbPostBySlugImpl(...args));
 export const getDbAuthor = (...args: Parameters<typeof getDbAuthorImpl>): ReturnType<typeof getDbAuthorImpl> =>
   safeDbRead(() => getDbAuthorImpl(...args));
-export const getDbTopics = (...args: Parameters<typeof getDbTopicsImpl>): ReturnType<typeof getDbTopicsImpl> =>
-  safeDbRead(() => getDbTopicsImpl(...args));
+export const getDbTopics = (limit = 20): ReturnType<typeof getDbTopicsImpl> =>
+  safeDbRead(() => getCachedTopics(limit));
 export const getDbTopic = (...args: Parameters<typeof getDbTopicImpl>): ReturnType<typeof getDbTopicImpl> =>
   safeDbRead(() => getDbTopicImpl(...args));
 export const getDbPublication = (...args: Parameters<typeof getDbPublicationImpl>): ReturnType<typeof getDbPublicationImpl> =>

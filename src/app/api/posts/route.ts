@@ -8,6 +8,7 @@ import { spamCheck } from "@/lib/spam";
 import { excerptForPost, readingMinutes, slugify } from "@/lib/utils";
 import { createPostSchema } from "@/lib/validation";
 import { clampLimit } from "@/lib/security";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -172,5 +173,6 @@ export async function POST(request: Request) {
     }
   }
 
+  invalidatePublicContent();
   return NextResponse.json({ post: { id: post.id, slug: post.slug, status: post.status } }, { status: 201 });
 }

@@ -5,6 +5,7 @@ import { getDb } from "@/lib/db";
 import { resolvePost } from "@/lib/post-lookup";
 import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { clapSchema } from "@/lib/validation";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -62,5 +63,6 @@ export async function POST(
     where: { postId: post.id },
     _sum: { count: true },
   });
+  invalidatePublicContent();
   return NextResponse.json({ myClaps: clap.count, totalClaps: total._sum.count ?? 0 });
 }

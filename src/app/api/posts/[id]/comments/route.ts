@@ -7,6 +7,7 @@ import { clientKey, rateLimitCheck } from "@/lib/rate-limit";
 import { sampleComments } from "@/lib/sample-data";
 import { spamCheck } from "@/lib/spam";
 import { commentSchema } from "@/lib/validation";
+import { invalidatePublicContent } from "@/lib/db-content";
 
 export const dynamic = "force-dynamic";
 
@@ -101,5 +102,6 @@ export async function POST(request: Request, { params }: Context) {
     });
   }
 
+  invalidatePublicContent();
   return NextResponse.json({ comment }, { status: 201 });
 }
