@@ -1554,3 +1554,28 @@ body, .site-header, .site-footer, .report-card, .paywall,
   width: 100%; height: auto; aspect-ratio: 16 / 9; margin-bottom: 40px;
 }
 .skeleton-body-line { height: 20px; margin-bottom: 30px; }
+
+/* ============================================================
+   Real photos (Pexels CDN) + fluid navigation (2026-12-16)
+   ============================================================ */
+.cover-photo {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  /* Fade in once decoded instead of popping; transform/opacity only. */
+  animation: cover-fade-in .3s ease-out;
+}
+@keyframes cover-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.article-cover .cover-photo { border-radius: 4px; }
+/* Fluid page transitions via the View Transitions API
+   (experimental.viewTransition in next.config). Subtle cross-fade
+   with a 4px rise — compositor-only, no layout work. */
+::view-transition-old(root) { animation: vt-out .16s ease-in both; }
+::view-transition-new(root) { animation: vt-in .2s ease-out both; }
+@keyframes vt-out { to { opacity: 0; } }
+@keyframes vt-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation: none; }
+  .cover-photo { animation: none; }
+}

@@ -75,6 +75,12 @@ export default async function RootLayout({
       data-scroll-behavior="smooth"
       suppressHydrationWarning
     >
+      <head>
+        {/* Covers stream directly from the Pexels CDN; warm DNS+TLS
+            during HTML parse so the first photo does not pay for it. */}
+        <link rel="preconnect" href="https://images.pexels.com" />
+        <link rel="dns-prefetch" href="https://images.pexels.com" />
+      </head>
       <body>
         <NavigationProgress />
         <a href="#main" className="skip-link">

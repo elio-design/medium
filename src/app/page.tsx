@@ -15,7 +15,7 @@ export default async function LandingPage() {
   const trending = [...all].sort((a, b) => b.claps - a.claps).slice(0, 6);
   const latest = [...all]
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
-    .slice(0, 5);
+    .slice(0, 8);
   const topics = dbTopics
     ? dbTopics.map((t) => ({ name: t.name, slug: t.slug }))
     : sampleTopics.map((name) => ({ name, slug: slugify(name) }));
@@ -88,8 +88,8 @@ export default async function LandingPage() {
       <section className="landing-section landing-feed">
         <div className="landing-feed-main">
           <h2 className="landing-heading">Latest stories</h2>
-          {latest.map((post) => (
-            <StoryCard key={post.slug} post={post} />
+          {latest.map((post, index) => (
+            <StoryCard key={post.slug} post={post} priority={index < 2} />
           ))}
           <Link href="/home" className="btn btn-outline" style={{ marginTop: 28 }}>
             See more stories

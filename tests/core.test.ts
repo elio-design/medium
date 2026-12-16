@@ -486,3 +486,38 @@ test("pooledDatabaseUrl adds PgBouncer params only for pooler hosts", () => {
   assert.ok(pooledDatabaseUrl(preset).includes("connection_limit=5"));
   assert.equal(pooledDatabaseUrl("not a url"), "not a url");
 });
+
+import { sampleAuthors, samplePosts } from "../src/lib/sample-data";
+import pexelsLoader from "../src/lib/pexels-loader";
+
+test("sample library: every story has a Pexels cover, credit, known author", () => {
+  assert.ok(samplePosts.length >= 24);
+  const slugs = new Set<string>();
+  const usernames = new Set(sampleAuthors.map((a) => a.username));
+  for (const post of samplePosts) {
+    assert.ok(!slugs.has(post.slug), `duplicate slug ${post.slug}`);
+    slugs.add(post.slug);
+    assert.ok(usernames.has(post.authorUsername), post.slug);
+    assert.match(
+      post.coverImageUrl ?? "",
+      /^https:\/\/images\.pexels\.com\/photos\/\d+\/pexels-photo-\d+\.jpeg$/,
+      post.slug,
+    );
+    assert.ok(post.coverCredit?.includes("Pexels"), post.slug);
+    assert.ok(post.body.length >= 4, post.slug);
+  }
+});
+
+test("pexelsLoader appends CDN resize params, passes other hosts through", () => {
+  const url = pexelsLoader({
+    src: "https://images.pexels.com/photos/1/pexels-photo-1.jpeg",
+    width: 320,
+    quality: 75,
+  });
+  assert.ok(url.includes("auto=compress"));
+  assert.ok(url.includes("w=320"));
+  assert.equal(
+    pexelsLoader({ src: "https://example.com/a.jpg", width: 320 }),
+    "https://example.com/a.jpg",
+  );
+});

@@ -42,7 +42,20 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  images: {
+    // Covers come from the Pexels CDN via a custom loader (see
+    // src/lib/pexels-loader.ts): free CDN, no optimizer quota/hop.
+    loader: "custom",
+    loaderFile: "./src/lib/pexels-loader.ts",
+    remotePatterns: [{ protocol: "https", hostname: "images.pexels.com" }],
+    // Trim srcset bloat: covers render at 96-160px (cards) / 728px (article).
+    deviceSizes: [640, 828, 1200, 1920],
+    imageSizes: [96, 128, 160, 256, 384],
+  },
   experimental: {
+    // Fluid page transitions (transform/opacity only, see globals.css;
+    // disabled under prefers-reduced-motion).
+    viewTransition: true,
     // Client router cache: revisiting a page (back/forward, repeat
     // clicks) within 30s renders instantly from cache instead of
     // re-running server queries. Server data itself is already

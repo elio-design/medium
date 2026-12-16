@@ -2,7 +2,7 @@ import type { PrismaClient } from "@prisma/client";
 import { cache } from "react";
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getDb } from "./db";
-import type { SampleAuthor, SamplePost } from "./sample-data";
+import { samplePosts, type SampleAuthor, type SamplePost } from "./sample-data";
 import { slugify } from "./utils";
 import { parseThemePreference } from "./theme";
 
@@ -48,6 +48,13 @@ const COVERS = [
   "linear-gradient(135deg,#f3dbe7,#c47aa5)",
   "linear-gradient(135deg,#e6ddf3,#9a7ac4)",
 ];
+
+const sampleCoverBySlug = new Map(
+  samplePosts.map((post) => [
+    post.slug,
+    { coverImageUrl: post.coverImageUrl, coverCredit: post.coverCredit },
+  ]),
+);
 
 function pick<T>(items: T[], seed: string): T {
   let hash = 0;
@@ -97,6 +104,7 @@ const postCardSelect = {
   subtitle: true,
   memberOnly: true,
   isSample: true,
+  coverImageUrl: true,
   publishedAt: true,
   readingMinutes: true,
   status: true,
@@ -121,6 +129,7 @@ type DbPost = {
   contentText?: string;
   memberOnly: boolean;
   isSample: boolean;
+  coverImageUrl?: string | null;
   publishedAt: Date | null;
   readingMinutes: number;
   author: DbUser;
@@ -150,6 +159,12 @@ export function mapPost(post: DbPost): SamplePost {
     memberOnly: post.memberOnly,
     isSample: post.isSample,
     cover: pick(COVERS, post.slug),
+    // DB cover wins; sample rows seeded before photos existed fall
+    // back to their Pexels cover so the feed is photographic even
+    // before the next seed sync lands.
+    coverImageUrl:
+      post.coverImageUrl ?? sampleCoverBySlug.get(post.slug)?.coverImageUrl,
+    coverCredit: sampleCoverBySlug.get(post.slug)?.coverCredit,
     body: post.contentText ? post.contentText.split(/\n{2,}/).filter(Boolean) : [],
   };
 }

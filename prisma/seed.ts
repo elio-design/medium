@@ -118,6 +118,9 @@ async function main() {
       memberOnly: post.memberOnly,
       publishedAt: new Date(post.publishedAt),
       readingMinutes: post.readingMinutes,
+      // Pexels CDN cover (guarded: this update only ever touches
+      // isSample rows; real posts with this slug are skipped above).
+      coverImageUrl: post.coverImageUrl ?? null,
     };
     const record = await prisma.post.upsert({
       where: { slug: post.slug },

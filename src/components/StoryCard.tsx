@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { authorByUsername, type SamplePost } from "@/lib/sample-data";
 import { formatCount, formatDate, initials, slugify } from "@/lib/utils";
@@ -21,7 +22,18 @@ export function Avatar({
   );
 }
 
-export default function StoryCard({ post }: { post: SamplePost }) {
+// Neutral blur placeholder while the Pexels CDN photo streams in.
+const COVER_BLUR =
+  "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==";
+
+export default function StoryCard({
+  post,
+  priority = false,
+}: {
+  post: SamplePost;
+  /** First cards above the fold: load cover eagerly (LCP). */
+  priority?: boolean;
+}) {
   const author = post.author ?? authorByUsername(post.authorUsername);
   if (!author) return null;
   return (
@@ -38,7 +50,7 @@ export default function StoryCard({ post }: { post: SamplePost }) {
           ) : null}
           {post.isSample !== false ? <span className="sample-tag">· sample</span> : null}
         </p>
-        <Link href={`/article/${post.slug}`} className="story-title-link">
+        <Link href={`/article/${post.slug}`} className="story-title-link" prefetch>
           <h2>{post.title}</h2>
           <p className="story-subtitle">{post.subtitle}</p>
         </Link>
@@ -72,8 +84,23 @@ export default function StoryCard({ post }: { post: SamplePost }) {
           </Link>
         </div>
       </div>
-      <Link href={`/article/${post.slug}`} className="story-cover" aria-hidden="true" tabIndex={-1}>
-        <CoverArt seed={post.slug} title={post.title} />
+      <Link href={`/article/${post.slug}`} className="story-cover" aria-hidden="true" tabIndex={-1} prefetch>
+        {post.coverImageUrl ? (
+          <Image
+            src={post.coverImageUrl}
+            alt=""
+            width={320}
+            height={214}
+            sizes="(max-width: 640px) 96px, (max-width: 1024px) 128px, 160px"
+            className="cover-photo"
+            placeholder="blur"
+            blurDataURL={COVER_BLUR}
+            priority={priority}
+            loading={priority ? undefined : "lazy"}
+          />
+        ) : (
+          <CoverArt seed={post.slug} title={post.title} />
+        )}
       </Link>
     </article>
   );

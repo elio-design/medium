@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
@@ -37,8 +38,14 @@ export async function generateMetadata({
       publishedTime: post.publishedAt,
       authors: post.author ? [post.author.name] : undefined,
       tags: post.tags,
+      images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
     },
-    twitter: { card: "summary", title: post.title, description },
+    twitter: {
+      card: post.coverImageUrl ? "summary_large_image" : "summary",
+      title: post.title,
+      description,
+      images: post.coverImageUrl ? [post.coverImageUrl] : undefined,
+    },
   };
 }
 
@@ -96,8 +103,27 @@ export default async function ArticlePage({
 
       <ArticleActions postId={post.slug} initialClaps={post.claps} commentCount={post.comments} />
 
-      <div className="article-cover"><CoverArt seed={post.slug} title={post.title} large /></div>
-      {post.isSample !== false ? (
+      <div className="article-cover">
+        {post.coverImageUrl ? (
+          <Image
+            src={post.coverImageUrl}
+            alt={`Cover photo for ${post.title}`}
+            width={1456}
+            height={819}
+            sizes="(max-width: 768px) 100vw, 728px"
+            className="cover-photo"
+            priority
+          />
+        ) : (
+          <CoverArt seed={post.slug} title={post.title} large />
+        )}
+      </div>
+      {post.coverImageUrl ? (
+        <p className="article-cover-caption">
+          Photo by {post.coverCredit ?? "Pexels"}
+          {post.isSample !== false ? " · sample story" : ""}
+        </p>
+      ) : post.isSample !== false ? (
         <p className="article-cover-caption">Sample artwork</p>
       ) : null}
 
