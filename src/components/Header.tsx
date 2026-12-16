@@ -37,6 +37,8 @@ export default async function Header() {
           </form>
         </div>
         <nav className="header-nav" aria-label="Primary">
+          <Link href="/legal/terms" className="nav-write nav-landing-only">Our story</Link>
+          <Link href="/publications" className="nav-write nav-landing-only">Membership</Link>
           {user?.role === "ADMIN" ? (
             <Link href="/admin/moderation" className="nav-write">
               Moderation

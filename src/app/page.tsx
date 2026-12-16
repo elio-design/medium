@@ -23,26 +23,56 @@ export default async function LandingPage() {
   // Mann's rotating hero: one of three clean designs per visit.
   const heroVariant = Math.floor(Math.random() * 3) + 1;
   const heroCopy = [
-    { title: "Human stories & ideas.", sub: "A place to read, write, and deepen your understanding of the topics that matter to you." },
-    { title: "Stories worth your attention.", sub: "Independent writers and publications, publishing work that respects your time." },
+    { title: "Where ideas find readers", sub: "A place to read, write, and deepen your understanding of the topics that matter to you." },
+    { title: "Stories worth your time", sub: "Independent writers and publications, publishing work that respects your time." },
     { title: "Read deeply. Write honestly.", sub: "Follow writers and publications, save what matters, and publish your own work." },
   ][heroVariant - 1];
   return (
     <>
-      <section className={`hero hero-v${heroVariant}`}>
+      <section className={`hero landing-hero hero-v${heroVariant}`}>
         <div className="hero-inner">
           <div className="hero-copy">
             <h1>{heroCopy.title}</h1>
             <p>{heroCopy.sub}</p>
             <div className="hero-actions">
               <Link href="/home" className="btn hero-cta">Start reading</Link>
-              <GuestButton className="btn btn-outline hero-cta" />
+              <GuestButton className="btn btn-outline hero-cta hero-guest" />
             </div>
             {hasSample ? (
               <p className="hero-note">Sample stories are fictional and labeled while Inkwell is in development.</p>
             ) : null}
           </div>
+          <div className="hero-art" aria-hidden="true">
+            <svg viewBox="0 0 520 560" role="presentation" focusable="false">
+              <g fill="#1faa1a">
+                {[0, 72, 144, 216, 288].map((deg) => (
+                  <ellipse key={deg} cx="330" cy="105" rx="58" ry="92" transform={`rotate(${deg} 330 165)`} />
+                ))}
+              </g>
+              <circle cx="330" cy="165" r="26" fill="#0a0a0a" />
+              <g stroke="#f5f5f5" strokeWidth="1.4" fill="none" opacity=".85">
+                <path d="M330 165 L470 90 L470 330 L360 330 Z" />
+                <path d="M330 165 L470 330 M360 330 L470 90" strokeDasharray="3 6" />
+                <circle cx="470" cy="90" r="4" fill="#f5f5f5" />
+                <circle cx="360" cy="330" r="4" fill="#f5f5f5" />
+              </g>
+              <rect x="300" y="330" width="220" height="190" fill="#1faa1a" />
+              <path d="M335 455 q70-95 150-70 l28-14 q10 18-8 26 l-34 16 q-60 62-118 58 l-42 18 24-34z" fill="#0a0a0a" />
+              <g fill="#fff">
+                {[[70,420],[130,380],[190,450],[250,400],[105,500],[215,520],[430,380],[385,470]].map(([x,y]) => (
+                  <path key={`${x}-${y}`} d={`M${x} ${y-9} l2.5 6.5 6.5 2.5-6.5 2.5L${x} ${y+9}l-2.5-6.5L${x-9} ${y}l6.5-2.5z`} />
+                ))}
+              </g>
+              <path d="M60 520 L300 430" stroke="#fff" strokeDasharray="2 7" fill="none" />
+            </svg>
+          </div>
         </div>
+        <nav className="hero-footer" aria-label="Footer">
+          <Link href="/legal/terms">Help</Link><Link href="/publications">Publications</Link>
+          <Link href="/legal/terms">About</Link><Link href="/write">Write</Link>
+          <Link href="/legal/privacy">Privacy</Link><Link href="/legal/rules">Rules</Link>
+          <Link href="/legal/terms">Terms</Link><Link href="/settings">Settings</Link>
+        </nav>
       </section>
 
       <section className="landing-section">
