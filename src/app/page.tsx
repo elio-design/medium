@@ -2,7 +2,6 @@ import Link from "next/link";
 import GuestButton from "@/components/GuestButton";
 import StoryCard, { Avatar } from "@/components/StoryCard";
 import { TrendingIcon } from "@/components/Icons";
-import CoverArt from "@/components/CoverArt";
 import { getDbPosts, getDbTopics } from "@/lib/db-content";
 import { authorByUsername, samplePosts, sampleTopics } from "@/lib/sample-data";
 import { formatCount, formatDate, slugify } from "@/lib/utils";
@@ -38,9 +37,6 @@ export default async function LandingPage() {
             {hasSample ? (
               <p className="hero-note">Sample stories are fictional and labeled while Inkwell is in development.</p>
             ) : null}
-          </div>
-          <div className="hero-art" aria-hidden="true">
-            <CoverArt seed="inkwell-hero" large />
           </div>
         </div>
       </section>

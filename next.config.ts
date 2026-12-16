@@ -42,6 +42,15 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
+  experimental: {
+    // Client router cache: revisiting a page (back/forward, repeat
+    // clicks) within 30s renders instantly from cache instead of
+    // re-running server queries. Server data itself is already
+    // tag-cached for 60s with mutation invalidation, so 30s of
+    // client reuse does not serve stale content after a write the
+    // user just made (mutations also refresh the router).
+    staleTimes: { dynamic: 30, static: 180 },
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

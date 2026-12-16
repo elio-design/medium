@@ -5,7 +5,6 @@ import "./globals.css";
 import Header from "@/components/Header";
 import GuestBanner from "@/components/GuestBanner";
 import Footer from "@/components/Footer";
-import ScrollReveal from "@/components/ScrollReveal";
 import BottomNav from "@/components/BottomNav";
 import NavigationProgress from "@/components/NavigationProgress";
 import { appUrl } from "@/lib/app-url";
@@ -84,7 +83,6 @@ export default async function RootLayout({
         <Header />
         <GuestBanner />
         <main id="main">{children}</main>
-        <ScrollReveal />
         <Footer />
         <BottomNav />
       </body>

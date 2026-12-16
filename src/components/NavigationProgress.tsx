@@ -6,7 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 /**
  * Top progress bar for client navigations. Server pages can take a
  * second or more (database round-trips), and without feedback a click
- * feels dead. The bar starts on internal-link activation, eases toward
+ * feels dead. The bar starts on internal-link pointerdown (before click/navigation), eases toward
  * ~85% while waiting, and completes when the route changes.
  * Transform-only (compositor), respects prefers-reduced-motion via CSS.
  */
@@ -26,7 +26,7 @@ function ProgressBar() {
   }, [pathname, searchParams]);
 
   useEffect(() => {
-    function onClick(event: MouseEvent) {
+    function onPointerDown(event: PointerEvent) {
       if (
         event.defaultPrevented ||
         event.button !== 0 ||
@@ -52,8 +52,8 @@ function ProgressBar() {
       }
       setState("loading");
     }
-    document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => document.removeEventListener("pointerdown", onPointerDown, true);
   }, []);
 
   if (state === "idle") return null;

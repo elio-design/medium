@@ -13,12 +13,9 @@ export function Avatar({
   color?: string;
   size?: "sm" | "md" | "lg";
 }) {
+  void color; // Clean design: neutral avatars, no per-author colours.
   return (
-    <span
-      className={`avatar avatar-${size}${color ? "" : " avatar-neutral"}`}
-      style={color ? { background: color } : undefined}
-      aria-hidden="true"
-    >
+    <span className={`avatar avatar-${size} avatar-neutral`} aria-hidden="true">
       {initials(name)}
     </span>
   );

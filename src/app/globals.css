@@ -1328,3 +1328,229 @@ th { text-transform: none; letter-spacing: 0; }
 @media (min-width: 1081px) {
   .page-narrow { max-width: 760px; }
 }
+
+/* ============================================================
+   Clean & simple pass (boss verdict 2026-12-16: "I don't like
+   the theme, it looks very bad. I just wanted clean and simple.")
+   Corporate default: pure white everywhere, near-black text,
+   one restrained green accent for actions only, hairline
+   borders, generous whitespace, no decorative gradients,
+   glows, or shadows, quiet sans typography (serif only for
+   article body). Other four themes keep their colour identity
+   but get the same flat, uncluttered treatment.
+   ============================================================ */
+
+/* Flat everywhere: no gradient fills, glows, card/hover shadows,
+   or hover lift in any theme. Popovers keep only a hairline. */
+:root {
+  --gradient-primary: none; --gradient-hero: none; --glow: none;
+  --shadow-card: none; --shadow-hover: none; --shadow-pop: none;
+  --hover-lift: 0px;
+}
+:root[data-theme="business"], :root[data-theme="nord"],
+:root[data-theme="dracula"], :root[data-theme="synthwave"] {
+  --gradient-primary: none; --gradient-hero: none; --glow: none;
+  --shadow-card: none; --shadow-hover: none; --shadow-pop: none;
+  --hover-lift: 0px;
+}
+
+/* Corporate tokens: white, near-black, gray, one green. */
+:root, :root[data-theme="corporate"] {
+  --bg: #ffffff; --surface: #ffffff; --surface-elevated: #ffffff;
+  --surface-soft: #fafafa; --surface-chip: #f4f4f4;
+  --surface-chip-hover: #ebebeb;
+  --header-bg: #ffffff; --cream: #ffffff;
+  --ink: #111111; --ink-soft: #333333;
+  --muted: #595959; --faint: #6b6b6b;
+  --line: #e5e5e5; --border-strong: #d4d4d4;
+  --primary: #146c12; --primary-hover: #0f570e;
+  --primary-bg: #146c12; --primary-bg-hover: #0f570e;
+  --on-primary: #ffffff;
+  --secondary: #595959; --accent: #146c12;
+  --green: #146c12; --green-dark: #0f570e; --on-green: #ffffff;
+  --danger: #b3261e; --success: #146c12; --warning: #8a5a00;
+  --info: #333333;
+  --warning-bg: #fafafa; --warning-border: #d4d4d4;
+  --warning-text: #595959;
+  --focus: #146c12; --on-ink: #ffffff;
+  --code-bg: #f4f4f4; --selection: #dcead9;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 8px;
+  --radius-button: 999px; --radius-input: 8px;
+  --display: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    Helvetica, Arial, sans-serif;
+  --cover-filter: none;
+}
+
+/* Header: quiet wordmark, plain search, no clutter. */
+.wordmark {
+  font-family: var(--sans); font-size: 24px; font-weight: 700;
+  letter-spacing: -.02em; color: var(--ink);
+}
+.header-search { background: var(--surface-soft); border: 1px solid var(--line); }
+.header-nav { color: var(--muted); }
+.badge { background: var(--ink); color: var(--on-ink); }
+.account-dropdown, .notif-drawer, .signin-card, .publish-panel {
+  border: 1px solid var(--line); box-shadow: none; border-radius: 8px;
+}
+.account-dropdown a, .account-menu-btn { color: var(--ink-soft); }
+.avatar-neutral {
+  background: var(--surface-chip); color: var(--ink);
+  border: 1px solid var(--line);
+}
+.guest-banner { background: var(--bg); }
+
+/* Buttons & chips: simple black pill, green only for actions,
+   subtle gray chips, hairline outline. */
+.btn { box-shadow: none; font-weight: 500; }
+.btn:hover { box-shadow: none; transform: none; }
+:root[data-theme="corporate"] .btn { background: #111111; color: #ffffff; }
+:root[data-theme="corporate"] .btn:hover { background: #000000; }
+:root[data-theme="corporate"] .btn-green {
+  background: var(--primary-bg); color: #ffffff;
+}
+:root[data-theme="corporate"] .btn-green:hover {
+  background: var(--primary-bg-hover);
+}
+:root[data-theme="corporate"] .btn-outline {
+  background: transparent; color: var(--ink);
+  border-color: var(--border-strong);
+}
+:root[data-theme="corporate"] .btn-outline:hover {
+  background: var(--surface-soft); border-color: var(--ink);
+}
+:root[data-theme="corporate"] .btn-secondary {
+  background: var(--surface-chip); color: var(--ink);
+}
+.chip { background: var(--surface-chip); color: var(--ink); }
+.chip:hover { background: var(--surface-chip-hover); transform: none; }
+.chip-selected { background: var(--ink); color: var(--on-ink); }
+.meta-topic { background: var(--surface-chip); color: var(--ink-soft); }
+.meta-topic:hover { background: var(--surface-chip-hover); }
+.member-mark { color: var(--muted); }
+.sample-tag { color: var(--faint); }
+
+/* Landing: white, one headline, one subhead, one CTA row.
+   No art panel, no cream expanse. */
+.hero { background: var(--bg); border-bottom: 1px solid var(--line); }
+.hero-inner { display: block; max-width: 1192px; padding: 72px 24px 64px; }
+.hero h1 {
+  font-family: var(--sans); font-size: clamp(40px, 6vw, 64px);
+  font-weight: 700; letter-spacing: -.03em; line-height: 1.05;
+  max-width: 640px; margin: 0 0 20px;
+}
+.hero p {
+  font-size: 20px; line-height: 1.45; color: var(--muted);
+  max-width: 560px; margin: 0 0 32px;
+}
+.hero .btn { height: 44px; padding: 0 28px; font-size: 16px; }
+.hero-note { font-size: 13px !important; margin: 24px 0 0 !important; }
+.landing-section { padding: 48px 24px; }
+.landing-heading { font-size: 16px; font-weight: 600; margin-bottom: 28px; }
+/* PageSpeed contrast fix: rank numerals were --border-strong
+   (#c9c9c9, ~1.6:1). --muted is 7.0:1 on white in Corporate and
+   AA-safe on every other theme's background too. */
+.trending-rank {
+  font-family: var(--sans); font-size: 24px; font-weight: 600;
+  color: var(--muted); letter-spacing: -.01em;
+}
+.trending-title { font-size: 16px; font-weight: 600; }
+.trending-title:hover { color: var(--ink); text-decoration: underline; }
+.landing-feed { border-top: 1px solid var(--line); }
+.landing-rail h3 { font-size: 16px; font-weight: 600; }
+
+/* Feed & rail: hairline rows, quiet meta, flat covers. */
+.story-card { padding: 28px 0; }
+.story-title-link h2 { font-size: 22px; font-weight: 700; }
+.story-card:hover .story-title-link h2 {
+  color: var(--ink); text-decoration: underline;
+  text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.story-cover, .article-cover { border-radius: 4px; box-shadow: none; }
+.story-card:hover .story-cover { transform: none; box-shadow: none; }
+.right-rail h3 { font-weight: 600; }
+.rail-write-card {
+  background: transparent; border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.rail-more, .notif-drawer-foot a { color: var(--primary); }
+.feed-tabs a.active, .tabs a.active { border-bottom-color: var(--ink); }
+
+/* Article: sans title, serif body only, plain action bar. */
+.article h1 { font-family: var(--sans); font-weight: 700; }
+.article-subtitle { font-family: var(--sans); color: var(--muted); }
+.article-body { font-family: var(--serif); }
+.article-body blockquote { color: var(--ink-soft); }
+.paywall, .report-card, .theme-option {
+  border: 1px solid var(--line); box-shadow: none; border-radius: 8px;
+}
+.report-card:hover, .theme-option:hover { box-shadow: none; transform: none; }
+.theme-option-selected { border-color: var(--ink); box-shadow: none; }
+.paywall h2, .signin-card h1, .empty-state h1, .empty-state h2,
+.error-state h1, .notif-empty h3 {
+  font-family: var(--sans); font-weight: 600; letter-spacing: -.01em;
+}
+.response-form textarea { box-shadow: none; }
+.notif-empty-icon { background: var(--surface-chip); color: var(--muted); }
+.list-row:hover, .notification-row:hover { background: transparent; }
+
+/* Mobile: plain bottom bar, black compose button (green stays
+   reserved for in-page actions), no shadow. */
+@media (max-width: 768px) {
+  .bottom-nav { background: var(--header-bg); border-top: 1px solid var(--line); }
+  .compose-fab {
+    background: var(--ink); color: var(--on-ink); box-shadow: none;
+  }
+  .hero-inner { padding: 48px 24px 40px; }
+}
+@media (max-width: 640px) {
+  .landing-section { padding: 36px 20px; }
+  .story-card { padding: 24px 0; }
+}
+
+/* ============================================================
+   Navigation feel (boss 2026-12-16: clicking laggy/stuttering,
+   page-to-page slow). Instant press feedback, no whole-page
+   transitions, accurate off-screen card sizing so scroll
+   never jumps, layout-matched article/profile skeletons.
+   Router-cache staleTimes + Link prefetch live in next.config;
+   progress bar now starts on pointerdown.
+   ============================================================ */
+/* Press feedback the instant a finger/mouse lands. */
+a:active, button:active { opacity: .65; }
+.story-title-link:active h2, .trending-title:active { opacity: .65; }
+.btn:active, .chip:active { opacity: .85; transform: none; }
+/* No background/color transitions on large surfaces: theme switch
+   and navigation repaint once, not over 200ms of frames. */
+body, .site-header, .site-footer, .report-card, .paywall,
+.signin-card, .publish-panel, .account-dropdown, .hero,
+.list-row, .notification-row, .response, .story-card {
+  transition: none;
+}
+/* Accurate intrinsic size = no scrollbar jump while scrolling.
+   Desktop card: 28+28 padding + ~139 content. Mobile: subtitle
+   hidden, ~120 content + 48 padding. `auto` remembers real size
+   after first render. */
+.story-card { contain-intrinsic-size: auto 195px; }
+@media (max-width: 640px) {
+  .story-card { contain-intrinsic-size: auto 168px; }
+}
+/* Progress bar: visible immediately, not after seconds of easing. */
+.nav-progress-bar {
+  animation: nav-progress-grow 4s cubic-bezier(.1, .6, .2, 1) forwards;
+}
+@keyframes nav-progress-grow {
+  0% { transform: scaleX(.12); }
+  25% { transform: scaleX(.55); }
+  60% { transform: scaleX(.78); }
+  100% { transform: scaleX(.9); }
+}
+/* Article/profile skeletons matching real layout. */
+.skeleton-article-title { height: 44px; width: 92%; margin-bottom: 12px; }
+.skeleton-actionbar {
+  height: 53px; border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line); margin: 24px 0 36px;
+}
+.skeleton-cover {
+  width: 100%; height: auto; aspect-ratio: 16 / 9; margin-bottom: 40px;
+}
+.skeleton-body-line { height: 20px; margin-bottom: 30px; }

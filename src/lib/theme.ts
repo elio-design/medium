@@ -45,10 +45,10 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
   corporate: {
     id: "corporate",
     label: "Corporate",
-    description: "Clean, professional blue on white and gray.",
+    description: "Clean and simple: white, near-black text, one green accent.",
     colorScheme: "light",
     themeColor: "#ffffff",
-    swatches: ["#f8fafc", "#ffffff", "#1d4ed8", "#0369a1"],
+    swatches: ["#ffffff", "#f4f4f4", "#111111", "#146c12"],
   },
   business: {
     id: "business",
@@ -77,7 +77,7 @@ export const THEMES: Record<ThemeId, ThemeMeta> = {
   synthwave: {
     id: "synthwave",
     label: "Synthwave",
-    description: "Deep navy and purple with neon pink and cyan glow.",
+    description: "Deep navy and purple with neon pink and cyan.",
     colorScheme: "dark",
     themeColor: "#1a1033",
     swatches: ["#1a1033", "#221544", "#ff2e88", "#00e5ff"],
